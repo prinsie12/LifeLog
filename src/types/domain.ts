@@ -89,12 +89,21 @@ export interface ReminderItem {
   updatedAt: string;
 }
 
+export type DeliveryOutcome =
+  | 'delivered'
+  | 'provider_accepted'
+  | 'deferred'
+  | 'retrying'
+  | 'permanent_failed'
+  | 'expired_subscription';
+
 export interface ReminderDeliveryLogItem {
   id: string;
   reminderId: string;
   scheduledFor: string;
   channel: DeliveryChannel;
   deliveryStatus: DeliveryStatus;
+  deliveryOutcome?: DeliveryOutcome;
   attemptCount: number;
   deliveredAt: string | null;
   errorMessage: string | null;

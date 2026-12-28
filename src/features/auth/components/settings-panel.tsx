@@ -43,6 +43,12 @@ import {
   type ResetPasswordInput,
 } from '@/features/auth/schemas';
 import { isValidTimeZone } from '@/lib/dates/timezone';
+import {
+  getBrowserPushStatus,
+  subscribeBrowserWebPush,
+  unsubscribeBrowserWebPush,
+  type BrowserPushState,
+} from '@/lib/notifications/web-push-client';
 import { cn } from '@/lib/utilities/cn';
 import type { ProfileRow, ThemePreference, UserSettingsRow } from '@/types/database-aliases';
 
@@ -137,6 +143,81 @@ export function SettingsPanel({
     control: notifForm.control,
     name: 'quietHoursEnabled',
   });
+
+  // 3b. Browser Web Push subscription lifecycle
+  const [pushState, setPushState] = React.useState<BrowserPushState>('unsubscribed');
+  const [pushVapidKey, setPushVapidKey] = React.useState<string | null>(null);
+  const [pushDeviceCount, setPushDeviceCount] = React.useState<number>(0);
+  const [pushBusy, setPushBusy] = React.useState(false);
+  const [pushNotice, setPushNotice] = React.useState<{
+    variant: 'success' | 'error' | 'info';
+    text: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    void Promise.all([
+      getBrowserPushStatus(),
+      fetch('/api/notifications/subscriptions', { credentials: 'same-origin', cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+    ]).then(([browserStatus, serverData]) => {
+      if (!active) return;
+      setPushState(browserStatus.state);
+      if (serverData && typeof serverData === 'object') {
+        const parsed = serverData as {
+          vapidPublicKey?: string | null;
+          subscriptions?: Array<{ id: string }>;
+        };
+        setPushVapidKey(parsed.vapidPublicKey ?? null);
+        setPushDeviceCount(Array.isArray(parsed.subscriptions) ? parsed.subscriptions.length : 0);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggleBrowserPush = async () => {
+    setPushBusy(true);
+    setPushNotice(null);
+    try {
+      if (pushState === 'subscribed') {
+        const res = await unsubscribeBrowserWebPush();
+        if (!res.ok) {
+          setPushNotice({ variant: 'error', text: res.error ?? 'Could not disable Web Push.' });
+        } else {
+          setPushState('unsubscribed');
+          setPushDeviceCount((c) => Math.max(0, c - 1));
+          setPushNotice({ variant: 'info', text: 'Browser Web Push disabled on this device.' });
+        }
+      } else {
+        if (!pushVapidKey) {
+          setPushNotice({
+            variant: 'error',
+            text: 'Web Push VAPID public key is not configured on this server yet.',
+          });
+          return;
+        }
+        const res = await subscribeBrowserWebPush(pushVapidKey);
+        if (!res.ok) {
+          setPushNotice({ variant: 'error', text: res.error ?? 'Could not enable Web Push.' });
+          const refreshed = await getBrowserPushStatus();
+          setPushState(refreshed.state);
+        } else {
+          setPushState('subscribed');
+          setPushDeviceCount((c) => Math.max(1, c + 1));
+          notifForm.setValue('webPushEnabled', true);
+          setPushNotice({
+            variant: 'success',
+            text: 'Browser Web Push enabled for this device.',
+          });
+        }
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const onSaveNotifications = (values: NotificationSettingsInput) => {
     setNotifResult(null);
@@ -428,26 +509,65 @@ export function SettingsPanel({
               />
             </div>
 
-            <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-              <div>
-                <p id="set-push-label" className="text-sm font-medium text-ink">
-                  Browser Web Push
-                </p>
-                <p className="text-xs text-ink-muted">
-                  Receive push alerts even when LIFELOG is closed (push delivery ships in Phase 4).
-                </p>
+            <div className="space-y-3 px-4 py-3.5">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p id="set-push-label" className="text-sm font-medium text-ink">
+                    Browser Web Push
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    Receive privacy-safe reminder alerts even when LIFELOG is closed.{' '}
+                    {pushDeviceCount > 0
+                      ? `${pushDeviceCount} active browser subscription${pushDeviceCount === 1 ? '' : 's'}.`
+                      : 'No browser subscribed yet.'}
+                  </p>
+                </div>
+                <Controller
+                  control={notifForm.control}
+                  name="webPushEnabled"
+                  render={({ field }) => (
+                    <Switch
+                      aria-labelledby="set-push-label"
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  )}
+                />
               </div>
-              <Controller
-                control={notifForm.control}
-                name="webPushEnabled"
-                render={({ field }) => (
-                  <Switch
-                    aria-labelledby="set-push-label"
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                )}
-              />
+
+              {pushNotice && <Alert variant={pushNotice.variant}>{pushNotice.text}</Alert>}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                  {pushState === 'unsupported'
+                    ? 'Browser unsupported'
+                    : pushState === 'denied'
+                      ? 'Permission denied in browser'
+                      : pushState === 'subscribed'
+                        ? 'This browser is subscribed'
+                        : 'This browser is not subscribed'}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    pushBusy ||
+                    pushState === 'unsupported' ||
+                    pushState === 'denied' ||
+                    (!pushVapidKey && pushState !== 'subscribed')
+                  }
+                  onClick={() => {
+                    void handleToggleBrowserPush();
+                  }}
+                >
+                  {pushBusy
+                    ? 'Updating...'
+                    : pushState === 'subscribed'
+                      ? 'Disable on this browser'
+                      : 'Enable on this browser'}
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-3 px-4 py-3.5">

@@ -10,10 +10,10 @@ import {
 import { isValidTimeZone } from '@/lib/dates/timezone';
 import {
   fetchSupabaseWorkspaceData,
+  persistAtomicDailyReflection,
   persistCreateEntry,
   persistCreateGoal,
   persistCreateReminder,
-  persistDailyReflectionRow,
   persistDeleteEntry,
   persistDeleteGoal,
   persistDeleteReminder,
@@ -735,6 +735,7 @@ export function WorkspaceProvider({
       summaryTitle?: string;
     }): TimelineEntryItem => {
       const now = new Date();
+      const nowIso = now.toISOString();
       const tz = stateRef.current.profile.timezone;
       const dateLabel = new Intl.DateTimeFormat('en-US', {
         timeZone: tz,
@@ -750,30 +751,68 @@ export function WorkspaceProvider({
         contentBlocks.push(`Energy / Mood: ${input.moodScore}/5`);
       }
 
-      const entry = createEntry({
-        type: 'reflection',
-        title: input.summaryTitle?.trim() || `Daily Reflection · ${dateLabel}`,
-        content: contentBlocks.join('\n\n'),
-        status: 'completed',
-        startAt: now.toISOString(),
-        collection: 'Reflections',
-        tags: ['reflection', 'daily'],
-      });
+      const title = input.summaryTitle?.trim() || `Daily Reflection · ${dateLabel}`;
+      const content = contentBlocks.join('\n\n');
 
-      if (mode === 'supabase') {
-        const reflectionDate = getDateKeyInTimeZone(now, tz);
-        void persistDailyReflectionRow({
-          reflectionId: makeUuid(),
-          entryId: entry.id,
-          reflectionDate,
-          responses: input.responses,
-          moodScore: input.moodScore,
-        }).catch(() => {});
+      if (mode !== 'supabase') {
+        return createEntry({
+          type: 'reflection',
+          title,
+          content,
+          status: 'completed',
+          startAt: nowIso,
+          collection: 'Reflections',
+          tags: ['reflection', 'daily'],
+        });
       }
 
-      return entry;
+      const entryId = makeUuid();
+      const reflectionId = makeUuid();
+      const reflectionDate = getDateKeyInTimeZone(now, tz);
+      const newEntry: TimelineEntryItem = {
+        id: entryId,
+        type: 'reflection',
+        title,
+        content,
+        status: 'completed',
+        startAt: nowIso,
+        endAt: null,
+        timezone: tz,
+        isAllDay: false,
+        isDraft: false,
+        hiddenFromOnThisDay: false,
+        collection: 'Reflections',
+        tags: ['reflection', 'daily'],
+        attachments: [],
+        archivedAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      mutateState(
+        (prev) => ({
+          ...prev,
+          entries: [newEntry, ...prev.entries],
+        }),
+        () =>
+          persistAtomicDailyReflection({
+            entryId,
+            reflectionId,
+            title,
+            content,
+            startAt: nowIso,
+            timezone: tz,
+            reflectionDate,
+            responses: input.responses,
+            moodScore: input.moodScore,
+            tags: ['reflection', 'daily'],
+          }),
+        'Could not save daily reflection to Supabase. Reverted.'
+      );
+      pushToast(`Saved "${title}" to your timeline and reflection log.`);
+      return newEntry;
     },
-    [createEntry, mode]
+    [createEntry, mode, mutateState, pushToast]
   );
 
   const createReminder = React.useCallback(

@@ -11,6 +11,7 @@ import {
   cloudDeleteGoal,
   cloudDeleteReminder,
   cloudMarkNotificationsRead,
+  cloudSaveDailyReflection,
   cloudUpdateEntry,
   cloudUpdateGoal,
   cloudUpdateProfile,
@@ -26,6 +27,7 @@ import {
   adjustForQuietHours,
   buildRecurrenceRule,
   calculateNextOccurrence,
+  getDateKey,
 } from '../lib/dates';
 import { triggerLightHaptic } from '../lib/haptics';
 import {
@@ -337,8 +339,29 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       }
       inFlight = true;
       try {
+        const previousReminders = stateRef.current.reminders;
         const latest = await fetchMobileCloudWorkspace();
-        if (active) setState(latest);
+        if (!active) return;
+
+        // Reconcile stale local Expo notifications when reminders are completed,
+        // dismissed, cancelled, or deleted remotely (e.g. by lifelog-pulse or Web).
+        const latestById = new Map(latest.reminders.map((r) => [r.id, r]));
+        for (const prev of previousReminders) {
+          if (!prev.deviceNotificationId) continue;
+          const updated = latestById.get(prev.id);
+          const remotelyClosed =
+            !updated ||
+            updated.status === 'completed' ||
+            updated.status === 'dismissed' ||
+            updated.status === 'cancelled';
+          const remotelyRescheduled =
+            updated && updated.nextExecutionAt !== prev.nextExecutionAt;
+          if (remotelyClosed || remotelyRescheduled) {
+            void cancelDeviceReminder(prev.deviceNotificationId);
+          }
+        }
+
+        setState(latest);
       } catch {
         // Silent background sync retry happens on next event or foreground resume
       } finally {
@@ -839,23 +862,92 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       tomorrowFocus: string;
       moodScore: number | null;
     }) => {
-      const parts: string[] = [];
-      if (input.highlight.trim()) parts.push(`What stood out today?\n${input.highlight.trim()}`);
-      if (input.gratitude.trim()) parts.push(`Worth appreciating\n${input.gratitude.trim()}`);
-      if (input.tomorrowFocus.trim()) parts.push(`Tomorrow's focus\n${input.tomorrowFocus.trim()}`);
+      const structuredResponses: Array<{ prompt: string; answer: string }> = [];
+      if (input.highlight.trim()) {
+        structuredResponses.push({
+          prompt: 'What stood out today?',
+          answer: input.highlight.trim(),
+        });
+      }
+      if (input.gratitude.trim()) {
+        structuredResponses.push({
+          prompt: 'Worth appreciating',
+          answer: input.gratitude.trim(),
+        });
+      }
+      if (input.tomorrowFocus.trim()) {
+        structuredResponses.push({
+          prompt: "Tomorrow's focus",
+          answer: input.tomorrowFocus.trim(),
+        });
+      }
+
+      const parts = structuredResponses.map((r) => `${r.prompt}\n${r.answer}`);
       if (input.moodScore) parts.push(`Energy / Mood: ${input.moodScore}/5`);
 
       const now = new Date();
-      createEntry({
+      const nowIso = now.toISOString();
+      const title = `Daily Reflection · ${now.toLocaleDateString()}`;
+      const content = parts.join('\n\n');
+
+      if (!cloudEnabled || !stateRef.current.signedIn) {
+        createEntry({
+          type: 'reflection',
+          title,
+          content,
+          startAt: nowIso,
+          collection: 'Reflections',
+          tags: ['reflection', 'daily'],
+        });
+        return;
+      }
+
+      const entryId = makeUuid();
+      const reflectionId = makeUuid();
+      const tz = stateRef.current.profile.timezone || 'UTC';
+      const reflectionDate = getDateKey(now);
+      const newEntry: TimelineEntryItem = {
+        id: entryId,
         type: 'reflection',
-        title: `Daily Reflection · ${now.toLocaleDateString()}`,
-        content: parts.join('\n\n'),
-        startAt: now.toISOString(),
+        title,
+        content,
+        status: 'completed',
+        startAt: nowIso,
+        endAt: null,
+        timezone: tz,
+        isAllDay: false,
+        isDraft: false,
+        hiddenFromOnThisDay: false,
         collection: 'Reflections',
         tags: ['reflection', 'daily'],
-      });
+        attachments: [],
+        archivedAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: [newEntry, ...prev.entries],
+        }),
+        () =>
+          cloudSaveDailyReflection({
+            entryId,
+            reflectionId,
+            title,
+            content,
+            startAt: nowIso,
+            timezone: tz,
+            reflectionDate,
+            responses: structuredResponses,
+            moodScore: input.moodScore,
+            tags: ['reflection', 'daily'],
+          })
+      );
+      showToast('Daily reflection saved.');
     },
-    [createEntry]
+    [cloudEnabled, createEntry, mutateWithRollback, showToast]
   );
 
   const createReminder = React.useCallback(

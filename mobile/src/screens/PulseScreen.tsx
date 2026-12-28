@@ -608,7 +608,13 @@ export function PulseScreen() {
                               : palette.danger,
                       }}
                     >
-                      {log.deliveryStatus.toUpperCase()}
+                      {log.deliveryOutcome === 'provider_accepted'
+                        ? 'PUSH ACCEPTED'
+                        : log.deliveryOutcome === 'expired_subscription'
+                          ? 'EXPIRED SUB'
+                          : log.deliveryOutcome === 'permanent_failed'
+                            ? 'FAILED'
+                            : (log.deliveryOutcome ?? log.deliveryStatus).toUpperCase()}
                     </Text>
                   </View>
                 </View>

@@ -10,14 +10,16 @@ describe('GET /api/health', () => {
     const payload = (await response.json()) as {
       status: string;
       service: string;
-      phase: number;
+      version: string;
+      stage: string;
       timestamp: string;
       integrations: Record<string, unknown>;
     };
 
     expect(payload.status).toBe('ok');
     expect(payload.service).toBe('lifelog');
-    expect(payload.phase).toBe(1);
+    expect(payload.version).toBe('0.1.0');
+    expect(payload.stage).toBe('N2');
     expect(Date.parse(payload.timestamp)).not.toBeNaN();
 
     for (const value of Object.values(payload.integrations)) {

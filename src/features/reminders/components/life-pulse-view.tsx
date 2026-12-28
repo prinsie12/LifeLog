@@ -532,22 +532,34 @@ export function LifePulseView() {
               </p>
             ) : (
               <ul className="divide-y divide-line">
-                {state.reminderLogs.map((log) => (
-                  <li key={log.id} className="flex items-center justify-between px-4 py-3 text-xs">
-                    <div>
-                      <p className="font-medium text-ink">
-                        Channel: <span className="font-mono">{log.channel}</span>
-                      </p>
-                      <p className="font-mono text-[11px] text-ink-muted">
-                        Scheduled: {formatShortDateInTimeZone(log.scheduledFor, timeZone)} ·
-                        Attempts: {log.attemptCount}
-                      </p>
-                    </div>
-                    <Badge variant={log.deliveryStatus === 'delivered' ? 'success' : 'warning'}>
-                      {log.deliveryStatus}
-                    </Badge>
-                  </li>
-                ))}
+                {state.reminderLogs.map((log) => {
+                  const outcomeLabel =
+                    log.deliveryOutcome === 'provider_accepted'
+                      ? 'push accepted'
+                      : log.deliveryOutcome === 'expired_subscription'
+                        ? 'expired sub'
+                        : log.deliveryOutcome === 'permanent_failed'
+                          ? 'failed'
+                          : log.deliveryOutcome ?? log.deliveryStatus;
+                  const isOk =
+                    log.deliveryOutcome === 'delivered' ||
+                    log.deliveryOutcome === 'provider_accepted' ||
+                    (!log.deliveryOutcome && log.deliveryStatus === 'delivered');
+                  return (
+                    <li key={log.id} className="flex items-center justify-between px-4 py-3 text-xs">
+                      <div>
+                        <p className="font-medium text-ink">
+                          Channel: <span className="font-mono">{log.channel}</span>
+                        </p>
+                        <p className="font-mono text-[11px] text-ink-muted">
+                          Scheduled: {formatShortDateInTimeZone(log.scheduledFor, timeZone)} ·
+                          Attempts: {log.attemptCount}
+                        </p>
+                      </div>
+                      <Badge variant={isOk ? 'success' : 'warning'}>{outcomeLabel}</Badge>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

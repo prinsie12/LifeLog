@@ -1,11 +1,12 @@
 'use client';
 
 import { createClient } from '@/lib/supabase/client';
-import type { Database } from '@/types/database';
+import type { Database, Json } from '@/types/database';
 import type {
   AiSuggestionStatus,
   AiSuggestionType,
   ContextualSuggestionItem,
+  DeliveryOutcome,
   EntryAttachmentItem,
   GoalItem,
   GoalStatus,
@@ -265,8 +266,14 @@ export async function fetchSupabaseWorkspaceData(
     scheduledFor: row.scheduled_for,
     channel:
       row.channel === 'web_push' || row.channel === 'email' ? row.channel : 'in_app',
-    deliveryStatus: row.delivery_status === 'failed' ? 'failed' : 'delivered',
-    attemptCount: 1,
+    deliveryStatus:
+      row.delivery_status === 'failed'
+        ? 'failed'
+        : row.delivery_status === 'deferred'
+          ? 'pending'
+          : 'delivered',
+    deliveryOutcome: (row.delivery_outcome as DeliveryOutcome) ?? 'delivered',
+    attemptCount: row.attempt_count ?? 1,
     deliveredAt: row.delivered_at,
     errorMessage: row.error_message,
   }));
@@ -277,7 +284,7 @@ export async function fetchSupabaseWorkspaceData(
     entryId: row.entry_id,
     title: row.title,
     body: row.body,
-    actionUrl: row.reminder_id ? '/pulse' : row.entry_id ? '/timeline' : null,
+    actionUrl: row.action_url ?? (row.reminder_id ? '/pulse' : row.entry_id ? '/timeline' : null),
     readAt: row.read_at,
     dismissedAt: row.dismissed_at,
     createdAt: row.created_at,
@@ -510,23 +517,32 @@ export async function persistDeleteEntry(id: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function persistDailyReflectionRow(input: {
-  reflectionId: string;
+export async function persistAtomicDailyReflection(input: {
   entryId: string;
+  reflectionId: string;
+  title: string;
+  content: string;
+  startAt: string;
+  timezone: string;
   reflectionDate: string;
   responses: ReflectionPromptResponse[];
   moodScore: number | null;
+  tags?: string[];
 }): Promise<void> {
   const supabase = createClient();
-  const userId = await getAuthenticatedUserId();
+  await getAuthenticatedUserId();
 
-  const { error } = await supabase.from('daily_reflections').insert({
-    id: input.reflectionId,
-    user_id: userId,
-    entry_id: input.entryId,
-    reflection_date: input.reflectionDate,
-    responses: input.responses as unknown as Database['public']['Tables']['daily_reflections']['Insert']['responses'],
-    mood_score: input.moodScore,
+  const { error } = await supabase.rpc('save_daily_reflection', {
+    p_entry_id: input.entryId,
+    p_reflection_id: input.reflectionId,
+    p_title: input.title,
+    p_content: input.content,
+    p_start_at: input.startAt,
+    p_timezone: input.timezone,
+    p_reflection_date: input.reflectionDate,
+    p_responses: input.responses as unknown as Json,
+    p_mood_score: input.moodScore,
+    p_tags: input.tags ?? ['reflection', 'daily'],
   });
   if (error) throw error;
 }

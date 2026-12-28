@@ -333,9 +333,14 @@ export type Database = {
           created_at: string
           device_label: string | null
           endpoint: string
+          expiration_time: string | null
+          failure_count: number
           id: string
           is_active: boolean
           keys: NonNullable<Json>
+          last_error: string | null
+          last_used_at: string | null
+          revoked_at: string | null
           updated_at: string
           user_id: string
         }
@@ -345,9 +350,14 @@ export type Database = {
           created_at?: string
           device_label?: string | null
           endpoint: string
+          expiration_time?: string | null
+          failure_count?: number
           id?: string
           is_active?: boolean
           keys?: NonNullable<Json>
+          last_error?: string | null
+          last_used_at?: string | null
+          revoked_at?: string | null
           updated_at?: string
           user_id: string
         }
@@ -356,9 +366,14 @@ export type Database = {
           created_at?: string
           device_label?: string | null
           endpoint?: string
+          expiration_time?: string | null
+          failure_count?: number
           id?: string
           is_active?: boolean
           keys?: NonNullable<Json>
+          last_error?: string | null
+          last_used_at?: string | null
+          revoked_at?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -366,11 +381,13 @@ export type Database = {
       }
       notifications: {
         Row: {
+          action_url: string | null
           body: string
           created_at: string
           dismissed_at: string | null
           entry_id: string | null
           id: string
+          occurrence_key: string | null
           read_at: string | null
           reminder_id: string | null
           title: string
@@ -378,22 +395,26 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          action_url?: string | null
           body?: string
           created_at?: string
           dismissed_at?: string | null
           entry_id?: string | null
           id?: string
+          occurrence_key?: string | null
           read_at?: string | null
           reminder_id?: string | null
           title: string
           user_id: string
         }
         Update: {
+          action_url?: string | null
           body?: string
           created_at?: string
           dismissed_at?: string | null
           entry_id?: string | null
           id?: string
+          occurrence_key?: string | null
           read_at?: string | null
           reminder_id?: string | null
           title?: string
@@ -450,39 +471,100 @@ export type Database = {
         }
         Relationships: []
       }
+      pulse_scheduler_runs: {
+        Row: {
+          claimed_count: number
+          deferred_count: number
+          error_message: string | null
+          failed_count: number
+          finished_at: string | null
+          id: string
+          processed_count: number
+          retried_count: number
+          started_at: string
+          status: string
+          trigger_source: string
+          worker_token: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_count?: number
+          deferred_count?: number
+          error_message?: string | null
+          failed_count?: number
+          finished_at?: string | null
+          id?: string
+          processed_count?: number
+          retried_count?: number
+          started_at?: string
+          status?: string
+          trigger_source: string
+          worker_token: string
+        }
+        Update: {
+          claimed_count?: number
+          deferred_count?: number
+          error_message?: string | null
+          failed_count?: number
+          finished_at?: string | null
+          id?: string
+          processed_count?: number
+          retried_count?: number
+          started_at?: string
+          status?: string
+          trigger_source?: string
+          worker_token?: string
+        }
+        Relationships: []
+      }
       reminder_logs: {
         Row: {
+          attempt_count: number
           channel: string
           created_at: string
           delivered_at: string
+          delivery_outcome: string
           delivery_status: string
           error_message: string | null
           id: string
+          occurrence_key: string | null
+          provider_status_code: number | null
           reminder_id: string
           scheduled_for: string
+          subscription_id: string | null
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          attempt_count?: number
           channel: string
           created_at?: string
           delivered_at?: string
+          delivery_outcome?: string
           delivery_status: string
           error_message?: string | null
           id?: string
+          occurrence_key?: string | null
+          provider_status_code?: number | null
           reminder_id: string
           scheduled_for: string
+          subscription_id?: string | null
           user_id: string
         }
         Update: {
+          attempt_count?: number
           channel?: string
           created_at?: string
           delivered_at?: string
+          delivery_outcome?: string
           delivery_status?: string
           error_message?: string | null
           id?: string
+          occurrence_key?: string | null
+          provider_status_code?: number | null
           reminder_id?: string
           scheduled_for?: string
+          subscription_id?: string | null
           user_id?: string
         }
         Relationships: [
@@ -493,16 +575,35 @@ export type Database = {
             referencedRelation: "reminders"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "reminder_logs_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "notification_subscriptions"
+            referencedColumns: ["id"]
+          },
         ]
       }
       reminders: {
         Row: {
+          active_occurrence_at: string | null
+          attempt_count: number
+          claim_expires_at: string | null
+          claim_token: string | null
+          claimed_at: string | null
           created_at: string
+          deferred_until: string | null
           description: string
           device_notification_id: string | null
           entry_id: string | null
           id: string
+          last_attempt_at: string | null
+          last_error: string | null
+          last_processed_at: string | null
+          max_attempts: number
+          next_attempt_at: string | null
           next_execution_at: string | null
+          processing_state: string
           recurrence_rule: string | null
           scheduled_at: string
           snoozed_until: string | null
@@ -515,12 +616,24 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          active_occurrence_at?: string | null
+          attempt_count?: number
+          claim_expires_at?: string | null
+          claim_token?: string | null
+          claimed_at?: string | null
           created_at?: string
+          deferred_until?: string | null
           description?: string
           device_notification_id?: string | null
           entry_id?: string | null
           id?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_processed_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string | null
           next_execution_at?: string | null
+          processing_state?: string
           recurrence_rule?: string | null
           scheduled_at: string
           snoozed_until?: string | null
@@ -532,12 +645,24 @@ export type Database = {
           user_id: string
         }
         Update: {
+          active_occurrence_at?: string | null
+          attempt_count?: number
+          claim_expires_at?: string | null
+          claim_token?: string | null
+          claimed_at?: string | null
           created_at?: string
+          deferred_until?: string | null
           description?: string
           device_notification_id?: string | null
           entry_id?: string | null
           id?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_processed_at?: string | null
+          max_attempts?: number
+          next_attempt_at?: string | null
           next_execution_at?: string | null
+          processing_state?: string
           recurrence_rule?: string | null
           scheduled_at?: string
           snoozed_until?: string | null
@@ -673,6 +798,56 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_due_reminders: {
+        Args: {
+          p_batch_size?: number
+          p_lease_seconds?: number
+          p_now?: string
+        }
+        Returns: {
+          active_occurrence_at: string
+          attempt_count: number
+          claim_expires_at: string
+          claim_token: string
+          deferred_until: string
+          description: string
+          entry_id: string
+          in_app_notifications_enabled: boolean
+          max_attempts: number
+          next_execution_at: string
+          profile_timezone: string
+          quiet_hours_end: string
+          quiet_hours_start: string
+          recurrence_rule: string
+          reminder_id: string
+          reminder_timezone: string
+          scheduled_at: string
+          source: string
+          status: string
+          title: string
+          user_id: string
+          web_push_enabled: boolean
+        }[]
+      }
+      complete_claimed_reminder: {
+        Args: {
+          p_action_url?: string
+          p_claim_token: string
+          p_create_in_app?: boolean
+          p_next_execution_at: string | null
+          p_notification_body: string
+          p_notification_title: string
+          p_occurrence_at: string
+          p_occurrence_key: string
+          p_processed_at?: string
+          p_reminder_id: string
+        }
+        Returns: {
+          applied: boolean
+          notification_created: boolean
+          notification_id: string
+        }[]
+      }
       complete_user_onboarding: {
         Args: {
           p_display_name: string
@@ -685,16 +860,80 @@ export type Database = {
         }
         Returns: undefined
       }
-      search_timeline_entries: {
+      defer_claimed_reminder: {
         Args: {
-          p_limit?: number
-          p_query: string
+          p_claim_token: string
+          p_deferred_until: string
+          p_now?: string
+          p_occurrence_at: string
+          p_occurrence_key: string
+          p_reason?: string
+          p_reminder_id: string
         }
+        Returns: boolean
+      }
+      fail_claimed_reminder: {
+        Args: {
+          p_channel: string
+          p_claim_token: string
+          p_error_message: string
+          p_is_permanent?: boolean
+          p_now?: string
+          p_occurrence_at: string
+          p_occurrence_key: string
+          p_provider_status_code?: number
+          p_reminder_id: string
+          p_retry_after_seconds?: number
+          p_subscription_id?: string
+        }
+        Returns: {
+          applied: boolean
+          attempt_count: number
+          dead_lettered: boolean
+          next_attempt_at: string
+        }[]
+      }
+      record_push_delivery_result: {
+        Args: {
+          p_attempt_count?: number
+          p_error_message?: string
+          p_now?: string
+          p_occurrence_at: string
+          p_occurrence_key: string
+          p_outcome: string
+          p_provider_status_code?: number
+          p_reminder_id: string
+          p_subscription_id: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      save_daily_reflection: {
+        Args: {
+          p_content: string
+          p_entry_id: string
+          p_mood_score?: number | null
+          p_reflection_date: string
+          p_reflection_id: string
+          p_responses: Json
+          p_start_at: string
+          p_tags?: string[]
+          p_timezone: string
+          p_title: string
+        }
+        Returns: {
+          entry_id: string
+          reflection_id: string
+        }[]
+      }
+      search_timeline_entries: {
+        Args: { p_limit?: number; p_query: string }
         Returns: {
           entry_id: string
           rank: number
         }[]
       }
+      verify_pulse_worker_token: { Args: { p_token: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
@@ -827,4 +1066,3 @@ export const Constants = {
     Enums: {},
   },
 } as const
-

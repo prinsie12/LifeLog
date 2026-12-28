@@ -77,6 +77,14 @@ export interface ReminderDeliveryLogItem {
   scheduledFor: string;
   channel: 'in_app' | 'web_push' | 'device_local';
   deliveryStatus: 'delivered' | 'failed' | 'deferred';
+  deliveryOutcome?:
+    | 'delivered'
+    | 'provider_accepted'
+    | 'deferred'
+    | 'retrying'
+    | 'permanent_failed'
+    | 'expired_subscription';
+  attemptCount?: number;
   deliveredAt: string;
 }
 

@@ -1,4 +1,5 @@
 import { resolveSafeTimeZone } from '@/lib/dates/timezone';
+import { calculateNextOccurrenceInTimeZone } from '@/lib/pulse/engine';
 import type {
   RecurrenceFrequency,
   TimelineEntryItem,
@@ -272,33 +273,14 @@ export function getNextCompletionToggleStatus(
 
 /**
  * Computes the next execution ISO timestamp for a recurring reminder rule.
+ * Delegates to the DST-, month-end-, and leap-year-safe LIFE PULSE engine.
  */
 export function calculateNextRecurrence(
   fromIso: string,
-  recurrenceRule: string | null
+  recurrenceRule: string | null,
+  timeZone = 'UTC'
 ): string | null {
-  if (!recurrenceRule) return null;
-  const base = new Date(fromIso);
-  if (Number.isNaN(base.getTime())) return null;
-
-  const upper = recurrenceRule.toUpperCase();
-  const intervalMatch = upper.match(/INTERVAL=(\d+)/);
-  const interval = Math.max(1, Number.parseInt(intervalMatch?.[1] ?? '1', 10));
-
-  const next = new Date(base.getTime());
-  if (upper.includes('FREQ=DAILY')) {
-    next.setUTCDate(next.getUTCDate() + interval);
-    return next.toISOString();
-  }
-  if (upper.includes('FREQ=WEEKLY')) {
-    next.setUTCDate(next.getUTCDate() + interval * 7);
-    return next.toISOString();
-  }
-  if (upper.includes('FREQ=MONTHLY')) {
-    next.setUTCMonth(next.getUTCMonth() + interval);
-    return next.toISOString();
-  }
-  return null;
+  return calculateNextOccurrenceInTimeZone(fromIso, recurrenceRule, timeZone);
 }
 
 export function buildRecurrenceRule(

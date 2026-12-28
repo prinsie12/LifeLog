@@ -237,18 +237,29 @@ export function calculateNextOccurrence(fromIso: string, rule: string | null): s
   if (!rule) return null;
   const base = new Date(fromIso);
   if (Number.isNaN(base.getTime())) return null;
+  const upper = rule.toUpperCase();
+  const interval = Math.max(
+    1,
+    Math.min(365, Number.parseInt(upper.match(/INTERVAL=(\d+)/)?.[1] ?? '1', 10))
+  );
+
   const next = new Date(base.getTime());
-  const interval = Number.parseInt(rule.match(/INTERVAL=(\d+)/)?.[1] ?? '1', 10);
-  if (rule.includes('FREQ=DAILY')) {
+  if (upper.includes('FREQ=DAILY')) {
     next.setDate(next.getDate() + interval);
     return next.toISOString();
   }
-  if (rule.includes('FREQ=WEEKLY')) {
+  if (upper.includes('FREQ=WEEKLY')) {
     next.setDate(next.getDate() + interval * 7);
     return next.toISOString();
   }
-  if (rule.includes('FREQ=MONTHLY')) {
-    next.setMonth(next.getMonth() + interval);
+  if (upper.includes('FREQ=MONTHLY') || upper.includes('FREQ=YEARLY')) {
+    const monthsToAdd = upper.includes('FREQ=YEARLY') ? interval * 12 : interval;
+    const targetMonthIndex = base.getMonth() + monthsToAdd;
+    const targetYear = base.getFullYear() + Math.floor(targetMonthIndex / 12);
+    const normalizedMonth = ((targetMonthIndex % 12) + 12) % 12;
+    const maxDay = new Date(targetYear, normalizedMonth + 1, 0).getDate();
+    const clampedDay = Math.min(base.getDate(), maxDay);
+    next.setFullYear(targetYear, normalizedMonth, clampedDay);
     return next.toISOString();
   }
   return null;

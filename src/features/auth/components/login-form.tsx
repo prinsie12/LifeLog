@@ -38,6 +38,18 @@ export function LoginForm({
   const [isPending, startTransition] = React.useTransition();
   const [isResending, startResendTransition] = React.useTransition();
 
+  // Strip one-time status params (?deleted=1, ?verified=1) so reload never shows a stale banner
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('deleted') && !params.has('verified')) return;
+    params.delete('deleted');
+    params.delete('verified');
+    const cleanSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+  }, []);
+
   const {
     register,
     handleSubmit,

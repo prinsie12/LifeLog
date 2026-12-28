@@ -10,7 +10,8 @@ export async function GET() {
     {
       status: 'ok',
       service: 'lifelog',
-      phase: 1,
+      version: '0.1.0',
+      stage: 'N2',
       timestamp: new Date().toISOString(),
       integrations,
     },

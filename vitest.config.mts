@@ -11,7 +11,11 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     setupFiles: ['./tests/setup.ts'],
-    include: ['tests/unit/**/*.test.{ts,tsx}', 'tests/integration/**/*.test.{ts,tsx}'],
+    include: [
+      'tests/unit/**/*.test.{ts,tsx}',
+      'tests/integration/**/*.test.{ts,tsx}',
+      'tests/reliability/**/*.test.{ts,tsx}',
+    ],
     exclude: ['node_modules', '.next', 'tests/e2e/**', 'mobile/**'],
     coverage: {
       provider: 'v8',

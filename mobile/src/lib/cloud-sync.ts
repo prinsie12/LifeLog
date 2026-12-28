@@ -287,6 +287,11 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
       row.delivery_status === 'failed' || row.delivery_status === 'deferred'
         ? row.delivery_status
         : 'delivered',
+    deliveryOutcome:
+      typeof row.delivery_outcome === 'string'
+        ? (row.delivery_outcome as ReminderDeliveryLogItem['deliveryOutcome'])
+        : undefined,
+    attemptCount: typeof row.attempt_count === 'number' ? row.attempt_count : 1,
     deliveredAt: row.delivered_at as string,
   }));
 
@@ -578,6 +583,34 @@ export async function cloudDeleteEntry(id: string): Promise<void> {
     .delete()
     .eq('id', id)
     .eq('user_id', user.id);
+  if (error) throw error;
+}
+
+export async function cloudSaveDailyReflection(input: {
+  entryId: string;
+  reflectionId: string;
+  title: string;
+  content: string;
+  startAt: string;
+  timezone: string;
+  reflectionDate: string;
+  responses: Array<{ prompt: string; answer: string }>;
+  moodScore: number | null;
+  tags?: string[];
+}): Promise<void> {
+  const { supabase } = await requireSessionUser();
+  const { error } = await supabase.rpc('save_daily_reflection', {
+    p_entry_id: input.entryId,
+    p_reflection_id: input.reflectionId,
+    p_title: input.title,
+    p_content: input.content,
+    p_start_at: input.startAt,
+    p_timezone: input.timezone,
+    p_reflection_date: input.reflectionDate,
+    p_responses: input.responses,
+    p_mood_score: input.moodScore,
+    p_tags: input.tags ?? ['reflection', 'daily'],
+  });
   if (error) throw error;
 }
 
