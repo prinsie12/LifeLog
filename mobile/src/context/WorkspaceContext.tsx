@@ -1,0 +1,1519 @@
+import React from 'react';
+import { AppState, Linking, useColorScheme } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  cloudCompleteOnboarding,
+  cloudCreateEntry,
+  cloudCreateGoal,
+  cloudCreateReminder,
+  cloudDeleteAccount,
+  cloudDeleteEntry,
+  cloudDeleteGoal,
+  cloudDeleteReminder,
+  cloudMarkNotificationsRead,
+  cloudUpdateEntry,
+  cloudUpdateGoal,
+  cloudUpdateProfile,
+  cloudUpdateReminder,
+  cloudUpdateSettings,
+  cloudUpdateSuggestion,
+  ensureUuid,
+  fetchMobileCloudWorkspace,
+  makeUuid,
+  subscribeMobileWorkspaceRealtime,
+} from '../lib/cloud-sync';
+import {
+  adjustForQuietHours,
+  buildRecurrenceRule,
+  calculateNextOccurrence,
+} from '../lib/dates';
+import { triggerLightHaptic } from '../lib/haptics';
+import {
+  cancelDeviceReminder,
+  configureLocalNotifications,
+  scheduleDeviceReminder,
+} from '../lib/notifications';
+import {
+  buildSampleMobileWorkspace,
+  createInitialMobileState,
+  MOBILE_STORAGE_KEY,
+} from '../lib/sample-data';
+import { isMobileSupabaseConfigured, mobileSupabase } from '../lib/supabase';
+import { DARK_PALETTE, LIGHT_PALETTE, type LifelogPalette } from '../theme/tokens';
+import type {
+  EntryAttachmentItem,
+  MobileWorkspaceState,
+  NotificationItem,
+  RecurrenceFrequency,
+  ReminderDeliveryLogItem,
+  ReminderItem,
+  ThemePreference,
+  TimelineEntryItem,
+  TimelineEntryStatus,
+  TimelineEntryType,
+} from '../types/domain';
+
+export type MainTabKey = 'home' | 'timeline' | 'pulse' | 'vault' | 'calendar' | 'insights' | 'settings';
+
+interface CreateEntryInput {
+  type: TimelineEntryType;
+  title: string;
+  content: string;
+  startAt: string;
+  isDraft?: boolean;
+  collection?: string | null;
+  tags?: string[];
+  attachments?: Omit<EntryAttachmentItem, 'entryId'>[];
+  linkedReminderAt?: string | null;
+}
+
+interface WorkspaceContextValue {
+  ready: boolean;
+  cloudEnabled: boolean;
+  syncing: boolean;
+  state: MobileWorkspaceState;
+  palette: LifelogPalette;
+  activeTab: MainTabKey;
+  setActiveTab: (tab: MainTabKey) => void;
+  timelineJumpDateKey: string | null;
+  jumpToTimelineDate: (dateKey: string) => void;
+  clearTimelineJumpDate: () => void;
+  quickCaptureOpen: boolean;
+  quickCaptureDefaultType: TimelineEntryType;
+  quickCaptureDefaultDateIso: string | null;
+  openQuickCapture: (opts?: { type?: TimelineEntryType; dateIso?: string }) => void;
+  closeQuickCapture: () => void;
+  reflectionOpen: boolean;
+  openReflection: () => void;
+  closeReflection: () => void;
+  selectedEntryId: string | null;
+  openEntryDetail: (id: string) => void;
+  closeEntryDetail: () => void;
+  toastText: string | null;
+  showToast: (text: string) => void;
+  authSignIn: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  authSignUp: (
+    email: string,
+    password: string,
+    displayName?: string
+  ) => Promise<{ ok: boolean; needsVerification?: boolean; error?: string }>;
+  authVerifyEmailOtp: (
+    email: string,
+    code: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  authResendVerification: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  refreshCloudWorkspace: () => Promise<void>;
+  deleteCloudAccount: (confirmation: string) => Promise<{ ok: boolean; error?: string }>;
+  signInLocal: (email: string, displayName?: string, skipOnboarding?: boolean) => void;
+  completeOnboarding: (input: {
+    displayName: string;
+    timezone: string;
+    theme: ThemePreference;
+    inAppNotificationsEnabled: boolean;
+    quietHoursEnabled: boolean;
+  }) => void;
+  signOutLocal: () => void;
+  createEntry: (input: CreateEntryInput) => void;
+  updateEntry: (
+    id: string,
+    patch: Partial<
+      Pick<
+        TimelineEntryItem,
+        'title' | 'content' | 'type' | 'status' | 'startAt' | 'collection' | 'tags' | 'isDraft'
+      >
+    >
+  ) => void;
+  toggleEntryComplete: (id: string) => void;
+  rescheduleEntry: (id: string, newStartAt: string) => void;
+  archiveEntry: (id: string) => void;
+  restoreEntry: (id: string) => void;
+  deleteEntry: (id: string) => void;
+  hideFromOnThisDay: (id: string) => void;
+  saveDailyReflection: (input: {
+    highlight: string;
+    gratitude: string;
+    tomorrowFocus: string;
+    moodScore: number | null;
+  }) => void;
+  createReminder: (input: {
+    title: string;
+    description: string;
+    scheduledAt: string;
+    recurrence: RecurrenceFrequency;
+    customIntervalDays?: number;
+    entryId?: string | null;
+  }) => void;
+  snoozeReminder: (id: string, minutes: number) => void;
+  completeReminder: (id: string, alsoCompleteActivity?: boolean) => void;
+  dismissReminder: (id: string) => void;
+  deleteReminder: (id: string) => void;
+  approveSuggestion: (id: string) => void;
+  dismissSuggestion: (id: string) => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  createGoal: (title: string, description: string, targetDate: string | null) => void;
+  updateGoal: (
+    id: string,
+    patch: Partial<Pick<MobileWorkspaceState['goals'][number], 'title' | 'description' | 'targetDate'>>
+  ) => void;
+  updateGoalProgress: (id: string, progress: number) => void;
+  deleteGoal: (id: string) => void;
+  updateProfile: (patch: Partial<MobileWorkspaceState['profile']>) => void;
+  updateSettings: (patch: Partial<MobileWorkspaceState['settings']>) => void;
+  loadSampleData: () => void;
+  clearWorkspace: () => void;
+}
+
+const WorkspaceContext = React.createContext<WorkspaceContextValue | null>(null);
+
+export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+  const systemScheme = useColorScheme();
+  const [ready, setReady] = React.useState(false);
+  const [syncing, setSyncing] = React.useState(false);
+  const [state, setState] = React.useState<MobileWorkspaceState>(createInitialMobileState);
+  const [activeTab, setActiveTab] = React.useState<MainTabKey>('home');
+  const [timelineJumpDateKey, setTimelineJumpDateKey] = React.useState<string | null>(null);
+  const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false);
+  const [quickCaptureDefaultType, setQuickCaptureDefaultType] =
+    React.useState<TimelineEntryType>('memory');
+  const [quickCaptureDefaultDateIso, setQuickCaptureDefaultDateIso] = React.useState<string | null>(
+    null
+  );
+  const [reflectionOpen, setReflectionOpen] = React.useState(false);
+  const [selectedEntryId, setSelectedEntryId] = React.useState<string | null>(null);
+  const [toastText, setToastText] = React.useState<string | null>(null);
+  const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stateRef = React.useRef(state);
+  stateRef.current = state;
+
+  const cloudEnabled = isMobileSupabaseConfigured && Boolean(mobileSupabase);
+
+  const showToast = React.useCallback((text: string) => {
+    setToastText(text);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastText(null), 3200);
+  }, []);
+
+  React.useEffect(() => {
+    configureLocalNotifications();
+  }, []);
+
+  const hydrateFromCloud = React.useCallback(async () => {
+    if (!mobileSupabase) return;
+    setSyncing(true);
+    try {
+      const cloudWorkspace = await fetchMobileCloudWorkspace();
+      setState(cloudWorkspace);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to sync with Supabase.');
+    } finally {
+      setSyncing(false);
+    }
+  }, [showToast]);
+
+  // Initialize from live Supabase session when configured, or AsyncStorage in local preview
+  React.useEffect(() => {
+    let active = true;
+
+    if (cloudEnabled && mobileSupabase) {
+      mobileSupabase.auth
+        .getSession()
+        .then(async ({ data }) => {
+          if (!active) return;
+          if (data.session) {
+            try {
+              const cloudData = await fetchMobileCloudWorkspace();
+              if (active) setState(cloudData);
+            } catch {
+              if (active) setState(createInitialMobileState());
+            }
+          } else {
+            setState(createInitialMobileState());
+          }
+        })
+        .finally(() => {
+          if (active) setReady(true);
+        });
+
+      const { data: authListener } = mobileSupabase.auth.onAuthStateChange((event, session) => {
+        if (!active) return;
+        if (event === 'SIGNED_OUT' || !session) {
+          setState(createInitialMobileState());
+          setSelectedEntryId(null);
+        } else if (event === 'SIGNED_IN') {
+          void hydrateFromCloud();
+        }
+      });
+
+      const handleAuthDeepLink = async (rawUrl: string | null) => {
+        if (!rawUrl || !mobileSupabase) return;
+        const hashPart = rawUrl.includes('#') ? rawUrl.split('#')[1] ?? '' : '';
+        const queryPart = rawUrl.includes('?')
+          ? (rawUrl.split('?')[1] ?? '').split('#')[0] ?? ''
+          : '';
+        const hashParams = new URLSearchParams(hashPart);
+        const queryParams = new URLSearchParams(queryPart);
+
+        const accessToken = hashParams.get('access_token') ?? queryParams.get('access_token');
+        const refreshToken = hashParams.get('refresh_token') ?? queryParams.get('refresh_token');
+        const code = queryParams.get('code');
+
+        if (accessToken && refreshToken) {
+          const { error } = await mobileSupabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (!error && active) {
+            await hydrateFromCloud();
+            showToast('Email verified — signed in.');
+          }
+        } else if (code) {
+          const { error } = await mobileSupabase.auth.exchangeCodeForSession(code);
+          if (!error && active) {
+            await hydrateFromCloud();
+            showToast('Email verified — signed in.');
+          }
+        }
+      };
+
+      void Linking.getInitialURL().then((url) => {
+        void handleAuthDeepLink(url);
+      });
+      const linkingSub = Linking.addEventListener('url', ({ url }) => {
+        void handleAuthDeepLink(url);
+      });
+
+      return () => {
+        active = false;
+        linkingSub.remove();
+        authListener.subscription.unsubscribe();
+      };
+    }
+
+    AsyncStorage.getItem(MOBILE_STORAGE_KEY)
+      .then((raw) => {
+        if (!active) return;
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<MobileWorkspaceState>;
+          if (parsed && parsed.version === 1 && Array.isArray(parsed.entries)) {
+            setState((prev) => ({
+              ...prev,
+              ...parsed,
+              profile: { ...prev.profile, ...parsed.profile },
+              settings: { ...prev.settings, ...parsed.settings },
+            }));
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [cloudEnabled, hydrateFromCloud]);
+
+  // Persist to AsyncStorage ONLY in offline local preview mode
+  React.useEffect(() => {
+    if (!ready || cloudEnabled) return;
+    AsyncStorage.setItem(MOBILE_STORAGE_KEY, JSON.stringify(state)).catch(() => {});
+  }, [ready, cloudEnabled, state]);
+
+  // Live Phone <-> Web sync via Supabase Realtime + foreground resume catch-up
+  React.useEffect(() => {
+    if (!cloudEnabled || !state.signedIn) return;
+    let active = true;
+    let inFlight = false;
+    let pendingRefresh = false;
+    let cleanupRealtime: (() => void) | null = null;
+
+    const silentRefresh = async () => {
+      if (inFlight) {
+        pendingRefresh = true;
+        return;
+      }
+      inFlight = true;
+      try {
+        const latest = await fetchMobileCloudWorkspace();
+        if (active) setState(latest);
+      } catch {
+        // Silent background sync retry happens on next event or foreground resume
+      } finally {
+        inFlight = false;
+        if (active && pendingRefresh) {
+          pendingRefresh = false;
+          void silentRefresh();
+        }
+      }
+    };
+
+    void subscribeMobileWorkspaceRealtime(() => {
+      if (active) void silentRefresh();
+    })
+      .then((cleanup) => {
+        if (!active) {
+          cleanup();
+          return;
+        }
+        cleanupRealtime = cleanup;
+      })
+      .catch(() => {});
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && active) {
+        void silentRefresh();
+      }
+    });
+
+    return () => {
+      active = false;
+      appStateSub.remove();
+      if (cleanupRealtime) cleanupRealtime();
+    };
+  }, [cloudEnabled, state.signedIn]);
+
+  const mutateWithRollback = React.useCallback(
+    (
+      updater: (prev: MobileWorkspaceState) => MobileWorkspaceState,
+      cloudOp?: () => Promise<void>
+    ) => {
+      const previous = stateRef.current;
+      setState(updater);
+      if (cloudEnabled && previous.signedIn && cloudOp) {
+        void cloudOp().catch((err) => {
+          setState(previous);
+          showToast(err instanceof Error ? err.message : 'Sync failed — change reverted.');
+        });
+      }
+    },
+    [cloudEnabled, showToast]
+  );
+
+  const resolvedTheme: 'light' | 'dark' =
+    state.settings.theme === 'system'
+      ? systemScheme === 'dark'
+        ? 'dark'
+        : 'light'
+      : state.settings.theme;
+
+  const palette = resolvedTheme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
+
+  const authSignIn = React.useCallback(
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!mobileSupabase) {
+        return { ok: false, error: 'Supabase is not configured on this build.' };
+      }
+      const { error } = await mobileSupabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      await hydrateFromCloud();
+      return { ok: true };
+    },
+    [hydrateFromCloud]
+  );
+
+  const authSignUp = React.useCallback(
+    async (
+      email: string,
+      password: string,
+      displayName?: string
+    ): Promise<{ ok: boolean; needsVerification?: boolean; error?: string }> => {
+      if (!mobileSupabase) {
+        return { ok: false, error: 'Supabase is not configured on this build.' };
+      }
+      const cleanedEmail = email.trim().toLowerCase();
+      const emailRedirectTo = process.env.EXPO_PUBLIC_AUTH_REDIRECT_URL?.trim() || undefined;
+      const { data, error } = await mobileSupabase.auth.signUp({
+        email: cleanedEmail,
+        password,
+        options: {
+          ...(emailRedirectTo ? { emailRedirectTo } : {}),
+          data: {
+            display_name: displayName?.trim() || cleanedEmail.split('@')[0] || 'LIFELOG Member',
+          },
+        },
+      });
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      if (!data.session) {
+        return { ok: true, needsVerification: true };
+      }
+      await hydrateFromCloud();
+      return { ok: true, needsVerification: false };
+    },
+    [hydrateFromCloud]
+  );
+
+  const authVerifyEmailOtp = React.useCallback(
+    async (email: string, code: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!mobileSupabase) {
+        return { ok: false, error: 'Supabase is not configured on this build.' };
+      }
+      const { error } = await mobileSupabase.auth.verifyOtp({
+        email: email.trim().toLowerCase(),
+        token: code.trim(),
+        type: 'signup',
+      });
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      await hydrateFromCloud();
+      showToast('Email verified — welcome to LIFELOG.');
+      return { ok: true };
+    },
+    [hydrateFromCloud, showToast]
+  );
+
+  const authResendVerification = React.useCallback(
+    async (email: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!mobileSupabase) {
+        return { ok: false, error: 'Supabase is not configured on this build.' };
+      }
+      const emailRedirectTo = process.env.EXPO_PUBLIC_AUTH_REDIRECT_URL?.trim() || undefined;
+      const { error } = await mobileSupabase.auth.resend({
+        type: 'signup',
+        email: email.trim().toLowerCase(),
+        options: emailRedirectTo ? { emailRedirectTo } : undefined,
+      });
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      showToast('Fresh verification email sent.');
+      return { ok: true };
+    },
+    [showToast]
+  );
+
+  const refreshCloudWorkspace = React.useCallback(async () => {
+    if (!cloudEnabled) return;
+    await hydrateFromCloud();
+    showToast('Synced with Supabase.');
+  }, [cloudEnabled, hydrateFromCloud, showToast]);
+
+  const deleteCloudAccount = React.useCallback(
+    async (confirmation: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!cloudEnabled || !mobileSupabase) {
+        return { ok: false, error: 'Cloud account deletion requires Supabase connection.' };
+      }
+      if (confirmation.trim() !== 'DELETE') {
+        return { ok: false, error: 'Type DELETE to confirm permanent account deletion.' };
+      }
+      try {
+        await cloudDeleteAccount('DELETE');
+        await mobileSupabase.auth.signOut().catch(() => {});
+        setState(createInitialMobileState());
+        setSelectedEntryId(null);
+        showToast('Account permanently deleted.');
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to delete account right now.',
+        };
+      }
+    },
+    [cloudEnabled, showToast]
+  );
+
+  const signInLocal = React.useCallback(
+    (email: string, displayName?: string, skipOnboarding = false) => {
+      const cleanedEmail = email.trim().toLowerCase();
+      const derivedName =
+        displayName?.trim() || cleanedEmail.split('@')[0]?.trim() || 'LIFELOG Member';
+      setState((prev) => ({
+        ...prev,
+        signedIn: true,
+        onboardingCompleted: skipOnboarding ? true : prev.onboardingCompleted,
+        profile: {
+          ...prev.profile,
+          email: cleanedEmail || prev.profile.email || 'local@lifelog.app',
+          displayName: derivedName.slice(0, 120),
+        },
+      }));
+    },
+    []
+  );
+
+  const completeOnboarding = React.useCallback(
+    (input: {
+      displayName: string;
+      timezone: string;
+      theme: ThemePreference;
+      inAppNotificationsEnabled: boolean;
+      quietHoursEnabled: boolean;
+    }) => {
+      const currentSettings = stateRef.current.settings;
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          signedIn: true,
+          onboardingCompleted: true,
+          profile: {
+            ...prev.profile,
+            displayName: input.displayName.trim() || prev.profile.displayName,
+            timezone: input.timezone,
+          },
+          settings: {
+            ...prev.settings,
+            theme: input.theme,
+            inAppNotificationsEnabled: input.inAppNotificationsEnabled,
+            quietHoursEnabled: input.quietHoursEnabled,
+          },
+        }),
+        () =>
+          cloudCompleteOnboarding({
+            displayName: input.displayName.trim() || stateRef.current.profile.displayName,
+            timezone: input.timezone,
+            theme: input.theme,
+            inAppNotificationsEnabled: input.inAppNotificationsEnabled,
+            quietHoursEnabled: input.quietHoursEnabled,
+            quietHoursStart: currentSettings.quietHoursStart,
+            quietHoursEnd: currentSettings.quietHoursEnd,
+          })
+      );
+      showToast('Welcome to LIFELOG.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const signOutLocal = React.useCallback(() => {
+    if (cloudEnabled && mobileSupabase) {
+      void mobileSupabase.auth.signOut().then(() => {
+        setState(createInitialMobileState());
+        setSelectedEntryId(null);
+        showToast('Signed out.');
+      });
+      return;
+    }
+    setState((prev) => ({ ...prev, signedIn: false }));
+  }, [cloudEnabled, showToast]);
+
+  const createEntry = React.useCallback(
+    (input: CreateEntryInput) => {
+      const nowIso = new Date().toISOString();
+      const id = makeUuid();
+      const attachments: EntryAttachmentItem[] = (input.attachments ?? []).map((att) => ({
+        ...att,
+        id: ensureUuid(att.id),
+        entryId: id,
+      }));
+      const newEntry: TimelineEntryItem = {
+        id,
+        type: input.type,
+        title: input.title.trim(),
+        content: input.content.trim(),
+        status: input.type === 'memory' || input.type === 'reflection' ? 'completed' : 'planned',
+        startAt: input.startAt,
+        endAt: null,
+        timezone: stateRef.current.profile.timezone,
+        isAllDay: false,
+        isDraft: input.isDraft ?? false,
+        hiddenFromOnThisDay: false,
+        collection: input.collection?.trim() || null,
+        tags: Array.from(
+          new Set((input.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean))
+        ),
+        attachments,
+        archivedAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const linkedReminder: ReminderItem | null = input.linkedReminderAt
+        ? {
+            id: makeUuid(),
+            entryId: id,
+            title: newEntry.title,
+            description: newEntry.content.slice(0, 180),
+            scheduledAt: input.linkedReminderAt,
+            timezone: stateRef.current.profile.timezone,
+            recurrenceRule: null,
+            status: 'scheduled',
+            source: 'user',
+            snoozedUntil: null,
+            nextExecutionAt: input.linkedReminderAt,
+            deviceNotificationId: null,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          }
+        : null;
+
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: [newEntry, ...prev.entries],
+          reminders: linkedReminder ? [linkedReminder, ...prev.reminders] : prev.reminders,
+        }),
+        async () => {
+          const signedMap = await cloudCreateEntry(newEntry, linkedReminder);
+          if (signedMap.size > 0) {
+            setState((prev) => ({
+              ...prev,
+              entries: prev.entries.map((e) =>
+                e.id === id
+                  ? {
+                      ...e,
+                      attachments: e.attachments.map((a) => ({
+                        ...a,
+                        uri: signedMap.get(a.id) ?? a.uri,
+                      })),
+                    }
+                  : e
+              ),
+            }));
+          }
+        }
+      );
+
+      if (linkedReminder) {
+        const settings = stateRef.current.settings;
+        void scheduleDeviceReminder({
+          title: newEntry.title,
+          body: newEntry.content.slice(0, 140),
+          scheduledAtIso: linkedReminder.scheduledAt,
+          enabled: settings.inAppNotificationsEnabled,
+          quietHoursEnabled: settings.quietHoursEnabled,
+          quietHoursStart: settings.quietHoursStart,
+          quietHoursEnd: settings.quietHoursEnd,
+        }).then((res) => {
+          if (!res.notificationId) return;
+          setState((prev) => ({
+            ...prev,
+            reminders: prev.reminders.map((r) =>
+              r.id === linkedReminder.id ? { ...r, deviceNotificationId: res.notificationId } : r
+            ),
+          }));
+        });
+      }
+
+      showToast(newEntry.isDraft ? 'Saved draft.' : 'Added to your timeline.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const updateEntry = React.useCallback(
+    (
+      id: string,
+      patch: Partial<
+        Pick<
+          TimelineEntryItem,
+          'title' | 'content' | 'type' | 'status' | 'startAt' | 'collection' | 'tags' | 'isDraft'
+        >
+      >
+    ) => {
+      const nowIso = new Date().toISOString();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === id ? { ...e, ...patch, updatedAt: nowIso } : e
+          ),
+        }),
+        () => cloudUpdateEntry(id, patch)
+      );
+      showToast('Entry updated.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const toggleEntryComplete = React.useCallback(
+    (id: string) => {
+      const nowIso = new Date().toISOString();
+      const target = stateRef.current.entries.find((e) => e.id === id);
+      if (!target) return;
+      const nextStatus: TimelineEntryStatus =
+        target.status === 'completed' ? 'planned' : 'completed';
+      triggerLightHaptic();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === id ? { ...e, status: nextStatus, updatedAt: nowIso } : e
+          ),
+        }),
+        () => cloudUpdateEntry(id, { status: nextStatus })
+      );
+    },
+    [mutateWithRollback]
+  );
+
+  const rescheduleEntry = React.useCallback(
+    (id: string, newStartAt: string) => {
+      const nowIso = new Date().toISOString();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === id ? { ...e, startAt: newStartAt, updatedAt: nowIso } : e
+          ),
+        }),
+        () => cloudUpdateEntry(id, { startAt: newStartAt })
+      );
+      showToast('Activity explicitly rescheduled.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const archiveEntry = React.useCallback(
+    (id: string) => {
+      const nowIso = new Date().toISOString();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === id ? { ...e, status: 'archived', archivedAt: nowIso, updatedAt: nowIso } : e
+          ),
+        }),
+        () => cloudUpdateEntry(id, { status: 'archived', archivedAt: nowIso })
+      );
+      showToast('Entry archived.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const restoreEntry = React.useCallback(
+    (id: string) => {
+      const nowIso = new Date().toISOString();
+      const existing = stateRef.current.entries.find((e) => e.id === id);
+      const nextStatus: TimelineEntryStatus =
+        existing && (existing.type === 'memory' || existing.type === 'reflection')
+          ? 'completed'
+          : 'planned';
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === id ? { ...e, status: nextStatus, archivedAt: null, updatedAt: nowIso } : e
+          ),
+        }),
+        () => cloudUpdateEntry(id, { status: nextStatus, archivedAt: null })
+      );
+      showToast('Entry restored.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const deleteEntry = React.useCallback(
+    (id: string) => {
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.filter((e) => e.id !== id),
+        }),
+        () => cloudDeleteEntry(id)
+      );
+      setSelectedEntryId((curr) => (curr === id ? null : curr));
+      showToast('Entry deleted.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const hideFromOnThisDay = React.useCallback(
+    (id: string) => {
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === id ? { ...e, hiddenFromOnThisDay: true } : e
+          ),
+        }),
+        () => cloudUpdateEntry(id, { hiddenFromOnThisDay: true })
+      );
+      showToast('Hidden from On This Day.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const saveDailyReflection = React.useCallback(
+    (input: {
+      highlight: string;
+      gratitude: string;
+      tomorrowFocus: string;
+      moodScore: number | null;
+    }) => {
+      const parts: string[] = [];
+      if (input.highlight.trim()) parts.push(`What stood out today?\n${input.highlight.trim()}`);
+      if (input.gratitude.trim()) parts.push(`Worth appreciating\n${input.gratitude.trim()}`);
+      if (input.tomorrowFocus.trim()) parts.push(`Tomorrow's focus\n${input.tomorrowFocus.trim()}`);
+      if (input.moodScore) parts.push(`Energy / Mood: ${input.moodScore}/5`);
+
+      const now = new Date();
+      createEntry({
+        type: 'reflection',
+        title: `Daily Reflection · ${now.toLocaleDateString()}`,
+        content: parts.join('\n\n'),
+        startAt: now.toISOString(),
+        collection: 'Reflections',
+        tags: ['reflection', 'daily'],
+      });
+    },
+    [createEntry]
+  );
+
+  const createReminder = React.useCallback(
+    (input: {
+      title: string;
+      description: string;
+      scheduledAt: string;
+      recurrence: RecurrenceFrequency;
+      customIntervalDays?: number;
+      entryId?: string | null;
+    }) => {
+      const nowIso = new Date().toISOString();
+      const id = makeUuid();
+      const settings = stateRef.current.settings;
+      const { scheduledDate, deferred } = adjustForQuietHours(
+        new Date(input.scheduledAt),
+        settings.quietHoursEnabled,
+        settings.quietHoursStart,
+        settings.quietHoursEnd
+      );
+      const effectiveIso = scheduledDate.toISOString();
+
+      const newRem: ReminderItem = {
+        id,
+        entryId: input.entryId ?? null,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        scheduledAt: input.scheduledAt,
+        timezone: stateRef.current.profile.timezone,
+        recurrenceRule: buildRecurrenceRule(input.recurrence, input.customIntervalDays),
+        status: 'scheduled',
+        source: 'user',
+        snoozedUntil: null,
+        nextExecutionAt: effectiveIso,
+        deviceNotificationId: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      const newNotif: NotificationItem = {
+        id: makeUuid(),
+        reminderId: id,
+        entryId: input.entryId ?? null,
+        title: `Scheduled: ${input.title.trim()}`,
+        body: deferred
+          ? `Deferred until quiet hours end (${settings.quietHoursEnd}).`
+          : input.description.trim() || 'Tracked in LIFE PULSE.',
+        readAt: null,
+        dismissedAt: null,
+        createdAt: nowIso,
+      };
+      const deferredLog: ReminderDeliveryLogItem | null = deferred
+        ? {
+            id: makeUuid(),
+            reminderId: id,
+            scheduledFor: effectiveIso,
+            channel: 'device_local',
+            deliveryStatus: 'deferred',
+            deliveredAt: nowIso,
+          }
+        : null;
+
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          reminders: [newRem, ...prev.reminders],
+          reminderLogs: deferredLog ? [deferredLog, ...prev.reminderLogs] : prev.reminderLogs,
+          notifications: [newNotif, ...prev.notifications],
+        }),
+        () => cloudCreateReminder(newRem, newNotif, deferredLog)
+      );
+
+      void scheduleDeviceReminder({
+        title: newRem.title,
+        body: newRem.description,
+        scheduledAtIso: input.scheduledAt,
+        enabled: settings.inAppNotificationsEnabled,
+        quietHoursEnabled: settings.quietHoursEnabled,
+        quietHoursStart: settings.quietHoursStart,
+        quietHoursEnd: settings.quietHoursEnd,
+      }).then((res) => {
+        if (!res.notificationId) return;
+        setState((prev) => ({
+          ...prev,
+          reminders: prev.reminders.map((r) =>
+            r.id === id ? { ...r, deviceNotificationId: res.notificationId } : r
+          ),
+        }));
+      });
+
+      showToast(deferred ? 'Scheduled after quiet hours.' : 'Reminder scheduled.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const snoozeReminder = React.useCallback(
+    (id: string, minutes: number) => {
+      const nextIso = new Date(Date.now() + minutes * 60_000).toISOString();
+      const target = stateRef.current.reminders.find((r) => r.id === id);
+      const settings = stateRef.current.settings;
+      if (target?.deviceNotificationId) {
+        void cancelDeviceReminder(target.deviceNotificationId);
+      }
+
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          reminders: prev.reminders.map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  status: 'snoozed',
+                  snoozedUntil: nextIso,
+                  nextExecutionAt: nextIso,
+                  deviceNotificationId: null,
+                  updatedAt: new Date().toISOString(),
+                }
+              : r
+          ),
+        }),
+        () =>
+          cloudUpdateReminder(id, {
+            status: 'snoozed',
+            snoozed_until: nextIso,
+            next_execution_at: nextIso,
+            device_notification_id: null,
+          })
+      );
+
+      if (target) {
+        void scheduleDeviceReminder({
+          title: target.title,
+          body: target.description,
+          scheduledAtIso: nextIso,
+          enabled: settings.inAppNotificationsEnabled,
+          quietHoursEnabled: settings.quietHoursEnabled,
+          quietHoursStart: settings.quietHoursStart,
+          quietHoursEnd: settings.quietHoursEnd,
+        }).then((res) => {
+          if (!res.notificationId) return;
+          setState((prev) => ({
+            ...prev,
+            reminders: prev.reminders.map((r) =>
+              r.id === id ? { ...r, deviceNotificationId: res.notificationId } : r
+            ),
+          }));
+        });
+      }
+      showToast(`Snoozed ${minutes >= 60 ? `${minutes / 60}h` : `${minutes}m`}.`);
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const completeReminder = React.useCallback(
+    (id: string, alsoCompleteActivity = false) => {
+      const nowIso = new Date().toISOString();
+      const target = stateRef.current.reminders.find((r) => r.id === id);
+      if (!target) return;
+      const settings = stateRef.current.settings;
+      if (target.deviceNotificationId) {
+        void cancelDeviceReminder(target.deviceNotificationId);
+      }
+
+      const nextOcc = calculateNextOccurrence(
+        target.nextExecutionAt ?? target.scheduledAt,
+        target.recurrenceRule
+      );
+      const deliveryLog: ReminderDeliveryLogItem = {
+        id: makeUuid(),
+        reminderId: target.id,
+        scheduledFor: target.nextExecutionAt ?? target.scheduledAt,
+        channel: target.deviceNotificationId ? 'device_local' : 'in_app',
+        deliveryStatus: 'delivered',
+        deliveredAt: nowIso,
+      };
+
+      triggerLightHaptic();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          reminders: prev.reminders.map((r) => {
+            if (r.id !== id) return r;
+            if (nextOcc) {
+              return {
+                ...r,
+                status: 'scheduled',
+                snoozedUntil: null,
+                nextExecutionAt: nextOcc,
+                deviceNotificationId: null,
+                updatedAt: nowIso,
+              };
+            }
+            return {
+              ...r,
+              status: 'completed',
+              snoozedUntil: null,
+              nextExecutionAt: null,
+              deviceNotificationId: null,
+              updatedAt: nowIso,
+            };
+          }),
+          entries:
+            alsoCompleteActivity && target.entryId
+              ? prev.entries.map((e) =>
+                  e.id === target.entryId ? { ...e, status: 'completed', updatedAt: nowIso } : e
+                )
+              : prev.entries,
+          reminderLogs: [deliveryLog, ...prev.reminderLogs],
+        }),
+        async () => {
+          await cloudUpdateReminder(
+            id,
+            nextOcc
+              ? {
+                  status: 'scheduled',
+                  snoozed_until: null,
+                  next_execution_at: nextOcc,
+                  device_notification_id: null,
+                }
+              : {
+                  status: 'completed',
+                  snoozed_until: null,
+                  next_execution_at: null,
+                  device_notification_id: null,
+                },
+            deliveryLog
+          );
+          if (alsoCompleteActivity && target.entryId) {
+            await cloudUpdateEntry(target.entryId, { status: 'completed' });
+          }
+        }
+      );
+
+      if (nextOcc) {
+        void scheduleDeviceReminder({
+          title: target.title,
+          body: target.description,
+          scheduledAtIso: nextOcc,
+          enabled: settings.inAppNotificationsEnabled,
+          quietHoursEnabled: settings.quietHoursEnabled,
+          quietHoursStart: settings.quietHoursStart,
+          quietHoursEnd: settings.quietHoursEnd,
+        }).then((res) => {
+          if (!res.notificationId) return;
+          setState((prev) => ({
+            ...prev,
+            reminders: prev.reminders.map((r) =>
+              r.id === id ? { ...r, deviceNotificationId: res.notificationId } : r
+            ),
+          }));
+        });
+      }
+
+      showToast(nextOcc ? 'Completed — next occurrence scheduled.' : 'Reminder completed.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const dismissReminder = React.useCallback(
+    (id: string) => {
+      const target = stateRef.current.reminders.find((r) => r.id === id);
+      if (target?.deviceNotificationId) {
+        void cancelDeviceReminder(target.deviceNotificationId);
+      }
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          reminders: prev.reminders.map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  status: 'dismissed',
+                  nextExecutionAt: null,
+                  deviceNotificationId: null,
+                  updatedAt: new Date().toISOString(),
+                }
+              : r
+          ),
+        }),
+        () =>
+          cloudUpdateReminder(id, {
+            status: 'dismissed',
+            next_execution_at: null,
+            device_notification_id: null,
+          })
+      );
+      showToast('Reminder dismissed.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const deleteReminder = React.useCallback(
+    (id: string) => {
+      const target = stateRef.current.reminders.find((r) => r.id === id);
+      if (target?.deviceNotificationId) {
+        void cancelDeviceReminder(target.deviceNotificationId);
+      }
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          reminders: prev.reminders.filter((r) => r.id !== id),
+        }),
+        () => cloudDeleteReminder(id)
+      );
+      showToast('Reminder deleted.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const approveSuggestion = React.useCallback(
+    (id: string) => {
+      const nowIso = new Date().toISOString();
+      const sug = stateRef.current.suggestions.find((s) => s.id === id);
+      if (!sug) return;
+      const settings = stateRef.current.settings;
+      const newRem: ReminderItem = {
+        id: makeUuid(),
+        entryId: sug.sourceEntryIds[0] ?? null,
+        title: sug.title,
+        description: sug.rationale,
+        scheduledAt: sug.suggestedAt,
+        timezone: stateRef.current.profile.timezone,
+        recurrenceRule: null,
+        status: 'scheduled',
+        source: 'ai_approved',
+        snoozedUntil: null,
+        nextExecutionAt: sug.suggestedAt,
+        deviceNotificationId: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          suggestions: prev.suggestions.map((s) =>
+            s.id === id ? { ...s, status: 'approved' } : s
+          ),
+          reminders: [newRem, ...prev.reminders],
+        }),
+        () => cloudUpdateSuggestion(id, 'approved', newRem)
+      );
+
+      void scheduleDeviceReminder({
+        title: newRem.title,
+        body: newRem.description,
+        scheduledAtIso: newRem.scheduledAt,
+        enabled: settings.inAppNotificationsEnabled,
+        quietHoursEnabled: settings.quietHoursEnabled,
+        quietHoursStart: settings.quietHoursStart,
+        quietHoursEnd: settings.quietHoursEnd,
+      }).then((res) => {
+        if (!res.notificationId) return;
+        setState((prev) => ({
+          ...prev,
+          reminders: prev.reminders.map((r) =>
+            r.id === newRem.id ? { ...r, deviceNotificationId: res.notificationId } : r
+          ),
+        }));
+      });
+
+      showToast('Approved and scheduled in Life Pulse.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const dismissSuggestion = React.useCallback(
+    (id: string) => {
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          suggestions: prev.suggestions.map((s) =>
+            s.id === id ? { ...s, status: 'dismissed' } : s
+          ),
+        }),
+        () => cloudUpdateSuggestion(id, 'dismissed')
+      );
+      showToast('Suggestion dismissed.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const markNotificationRead = React.useCallback(
+    (id: string) => {
+      const nowIso = new Date().toISOString();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          notifications: prev.notifications.map((n) =>
+            n.id === id && !n.readAt ? { ...n, readAt: nowIso } : n
+          ),
+        }),
+        () => cloudMarkNotificationsRead(id)
+      );
+    },
+    [mutateWithRollback]
+  );
+
+  const markAllNotificationsRead = React.useCallback(() => {
+    const nowIso = new Date().toISOString();
+    mutateWithRollback(
+      (prev) => ({
+        ...prev,
+        notifications: prev.notifications.map((n) => (n.readAt ? n : { ...n, readAt: nowIso })),
+      }),
+      () => cloudMarkNotificationsRead('all')
+    );
+  }, [mutateWithRollback]);
+
+  const createGoal = React.useCallback(
+    (title: string, description: string, targetDate: string | null) => {
+      const nowIso = new Date().toISOString();
+      const newGoal = {
+        id: makeUuid(),
+        title: title.trim(),
+        description: description.trim(),
+        status: 'active' as const,
+        targetDate,
+        progressPercent: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      mutateWithRollback(
+        (prev) => ({ ...prev, goals: [newGoal, ...prev.goals] }),
+        () => cloudCreateGoal(newGoal)
+      );
+      showToast('Goal added.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const updateGoal = React.useCallback(
+    (
+      id: string,
+      patch: Partial<
+        Pick<MobileWorkspaceState['goals'][number], 'title' | 'description' | 'targetDate'>
+      >
+    ) => {
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          goals: prev.goals.map((g) =>
+            g.id === id ? { ...g, ...patch, updatedAt: new Date().toISOString() } : g
+          ),
+        }),
+        () =>
+          cloudUpdateGoal(id, {
+            title: patch.title,
+            description: patch.description,
+            target_date: patch.targetDate,
+          })
+      );
+      showToast('Goal updated.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const updateGoalProgress = React.useCallback(
+    (id: string, progress: number) => {
+      const clamped = Math.max(0, Math.min(100, progress));
+      const nextStatus = clamped === 100 ? 'completed' : 'active';
+      triggerLightHaptic();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          goals: prev.goals.map((g) =>
+            g.id === id
+              ? { ...g, progressPercent: clamped, status: nextStatus, updatedAt: new Date().toISOString() }
+              : g
+          ),
+        }),
+        () => cloudUpdateGoal(id, { progress_percent: clamped, status: nextStatus })
+      );
+    },
+    [mutateWithRollback]
+  );
+
+  const deleteGoal = React.useCallback(
+    (id: string) => {
+      mutateWithRollback(
+        (prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }),
+        () => cloudDeleteGoal(id)
+      );
+      showToast('Goal deleted.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const updateProfile = React.useCallback(
+    (patch: Partial<MobileWorkspaceState['profile']>) => {
+      mutateWithRollback(
+        (prev) => ({ ...prev, profile: { ...prev.profile, ...patch } }),
+        () => cloudUpdateProfile({ displayName: patch.displayName, timezone: patch.timezone })
+      );
+      showToast('Profile saved.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const updateSettings = React.useCallback(
+    (patch: Partial<MobileWorkspaceState['settings']>) => {
+      const merged = { ...stateRef.current.settings, ...patch };
+      mutateWithRollback(
+        (prev) => ({ ...prev, settings: merged }),
+        () => cloudUpdateSettings(merged)
+      );
+      showToast('Settings updated.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const loadSampleData = React.useCallback(() => {
+    if (cloudEnabled) return;
+    setState((prev) => buildSampleMobileWorkspace(prev));
+    showToast('Sample timeline loaded.');
+  }, [cloudEnabled, showToast]);
+
+  const clearWorkspace = React.useCallback(() => {
+    if (cloudEnabled) return;
+    setState((prev) => ({
+      ...createInitialMobileState(),
+      signedIn: prev.signedIn,
+      onboardingCompleted: prev.onboardingCompleted,
+      profile: prev.profile,
+      settings: prev.settings,
+    }));
+    setSelectedEntryId(null);
+    showToast('Workspace cleared.');
+  }, [cloudEnabled, showToast]);
+
+  const value = React.useMemo<WorkspaceContextValue>(
+    () => ({
+      ready,
+      cloudEnabled,
+      syncing,
+      state,
+      palette,
+      activeTab,
+      setActiveTab,
+      timelineJumpDateKey,
+      jumpToTimelineDate: (dateKey: string) => {
+        setTimelineJumpDateKey(dateKey);
+        setActiveTab('timeline');
+      },
+      clearTimelineJumpDate: () => setTimelineJumpDateKey(null),
+      quickCaptureOpen,
+      quickCaptureDefaultType,
+      quickCaptureDefaultDateIso,
+      openQuickCapture: (opts) => {
+        setQuickCaptureDefaultType(opts?.type ?? 'memory');
+        setQuickCaptureDefaultDateIso(opts?.dateIso ?? null);
+        setQuickCaptureOpen(true);
+      },
+      closeQuickCapture: () => {
+        setQuickCaptureOpen(false);
+        setQuickCaptureDefaultDateIso(null);
+      },
+      reflectionOpen,
+      openReflection: () => setReflectionOpen(true),
+      closeReflection: () => setReflectionOpen(false),
+      selectedEntryId,
+      openEntryDetail: (id) => setSelectedEntryId(id),
+      closeEntryDetail: () => setSelectedEntryId(null),
+      toastText,
+      showToast,
+      authSignIn,
+      authSignUp,
+      authVerifyEmailOtp,
+      authResendVerification,
+      refreshCloudWorkspace,
+      deleteCloudAccount,
+      signInLocal,
+      completeOnboarding,
+      signOutLocal,
+      createEntry,
+      updateEntry,
+      toggleEntryComplete,
+      rescheduleEntry,
+      archiveEntry,
+      restoreEntry,
+      deleteEntry,
+      hideFromOnThisDay,
+      saveDailyReflection,
+      createReminder,
+      snoozeReminder,
+      completeReminder,
+      dismissReminder,
+      deleteReminder,
+      approveSuggestion,
+      dismissSuggestion,
+      markNotificationRead,
+      markAllNotificationsRead,
+      createGoal,
+      updateGoal,
+      updateGoalProgress,
+      deleteGoal,
+      updateProfile,
+      updateSettings,
+      loadSampleData,
+      clearWorkspace,
+    }),
+    [
+      ready,
+      cloudEnabled,
+      syncing,
+      state,
+      palette,
+      activeTab,
+      timelineJumpDateKey,
+      quickCaptureOpen,
+      quickCaptureDefaultType,
+      quickCaptureDefaultDateIso,
+      reflectionOpen,
+      selectedEntryId,
+      toastText,
+      showToast,
+      authSignIn,
+      authSignUp,
+      authVerifyEmailOtp,
+      authResendVerification,
+      refreshCloudWorkspace,
+      deleteCloudAccount,
+      signInLocal,
+      completeOnboarding,
+      signOutLocal,
+      createEntry,
+      updateEntry,
+      toggleEntryComplete,
+      rescheduleEntry,
+      archiveEntry,
+      restoreEntry,
+      deleteEntry,
+      hideFromOnThisDay,
+      saveDailyReflection,
+      createReminder,
+      snoozeReminder,
+      completeReminder,
+      dismissReminder,
+      deleteReminder,
+      approveSuggestion,
+      dismissSuggestion,
+      markNotificationRead,
+      markAllNotificationsRead,
+      createGoal,
+      updateGoal,
+      updateGoalProgress,
+      deleteGoal,
+      updateProfile,
+      updateSettings,
+      loadSampleData,
+      clearWorkspace,
+    ]
+  );
+
+  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+}
+
+export function useWorkspace(): WorkspaceContextValue {
+  const ctx = React.useContext(WorkspaceContext);
+  if (!ctx) throw new Error('useWorkspace must be used inside WorkspaceProvider.');
+  return ctx;
+}

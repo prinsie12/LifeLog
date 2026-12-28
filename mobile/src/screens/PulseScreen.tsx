@@ -1,0 +1,780 @@
+import React from 'react';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { DateTimeField } from '../components/DateTimeField';
+import { GlassSurface } from '../components/GlassSurface';
+import { SectionHeader } from '../components/SectionHeader';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { formatRecurrence, formatShortDate, formatTime } from '../lib/dates';
+import { MONO_FONT } from '../theme/tokens';
+import type { RecurrenceFrequency } from '../types/domain';
+
+type PulseTab = 'active' | 'history' | 'logs';
+
+const RECURRENCES: Array<{ value: RecurrenceFrequency; label: string }> = [
+  { value: 'none', label: 'One-time' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'custom', label: 'Custom' },
+];
+
+const QUICK_TIMES = [
+  { label: 'In 5m', getDate: () => new Date(Date.now() + 5 * 60_000) },
+  { label: 'In 30m', getDate: () => new Date(Date.now() + 30 * 60_000) },
+  { label: 'In 1h', getDate: () => new Date(Date.now() + 60 * 60_000) },
+  {
+    label: 'Tonight 8 PM',
+    getDate: () => {
+      const d = new Date();
+      d.setHours(20, 0, 0, 0);
+      if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1);
+      return d;
+    },
+  },
+  {
+    label: 'Tomorrow 9 AM',
+    getDate: () => {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      d.setHours(9, 0, 0, 0);
+      return d;
+    },
+  },
+];
+
+export function PulseScreen() {
+  const {
+    state,
+    palette,
+    openEntryDetail,
+    createReminder,
+    snoozeReminder,
+    completeReminder,
+    dismissReminder,
+    deleteReminder,
+    approveSuggestion,
+    dismissSuggestion,
+  } = useWorkspace();
+
+  const [pulseTab, setPulseTab] = React.useState<PulseTab>('active');
+  const [showForm, setShowForm] = React.useState(false);
+  const [title, setTitle] = React.useState('');
+  const [description, setDescription] = React.useState('');
+  const [scheduledDate, setScheduledDate] = React.useState<Date>(
+    () => new Date(Date.now() + 60 * 60_000)
+  );
+  const [recurrence, setRecurrence] = React.useState<RecurrenceFrequency>('none');
+  const [customDays, setCustomDays] = React.useState(3);
+  const [linkedEntryId, setLinkedEntryId] = React.useState<string | null>(null);
+
+  const activeReminders = state.reminders
+    .filter((r) => r.status === 'scheduled' || r.status === 'snoozed')
+    .sort(
+      (a, b) =>
+        new Date(a.nextExecutionAt ?? a.scheduledAt).getTime() -
+        new Date(b.nextExecutionAt ?? b.scheduledAt).getTime()
+    );
+
+  const historyReminders = state.reminders
+    .filter((r) => r.status === 'completed' || r.status === 'dismissed' || r.status === 'cancelled')
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+  const pendingSuggestions = state.suggestions.filter((s) => s.status === 'pending');
+
+  const linkableEntries = state.entries
+    .filter((e) => !e.archivedAt && !e.isDraft)
+    .slice(0, 12);
+
+  const reminderTitleMap = new Map(state.reminders.map((r) => [r.id, r.title]));
+
+  const handleAdd = () => {
+    if (!title.trim()) return;
+    createReminder({
+      title,
+      description,
+      scheduledAt: scheduledDate.toISOString(),
+      recurrence,
+      customIntervalDays: recurrence === 'custom' ? customDays : undefined,
+      entryId: linkedEntryId,
+    });
+    setTitle('');
+    setDescription('');
+    setRecurrence('none');
+    setCustomDays(3);
+    setLinkedEntryId(null);
+    setScheduledDate(new Date(Date.now() + 60 * 60_000));
+    setShowForm(false);
+    setPulseTab('active');
+  };
+
+  const confirmDelete = (id: string, remTitle: string) => {
+    Alert.alert('Delete reminder?', `Remove "${remTitle}" from LIFE PULSE?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => deleteReminder(id) },
+    ]);
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      {/* 01 — Daily Reminders Header Card */}
+      <GlassSurface palette={palette} radius={14} strong contentStyle={styles.heroRow}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>01 — LIFE PULSE</Text>
+          <Text style={[styles.heading, { color: palette.ink }]}>Daily Reminders</Text>
+          <Text style={{ fontFamily: MONO_FONT, fontSize: 11, color: palette.inkSecondary }}>
+            {activeReminders.length} ACTIVE · {pendingSuggestions.length} SUGGESTION
+            {pendingSuggestions.length === 1 ? '' : 'S'}
+          </Text>
+          {state.settings.quietHoursEnabled && (
+            <Text style={{ fontFamily: MONO_FONT, fontSize: 10.5, color: palette.inkMuted }}>
+              QUIET {state.settings.quietHoursStart}–{state.settings.quietHoursEnd}
+            </Text>
+          )}
+        </View>
+        <Pressable
+          onPress={() => setShowForm((v) => !v)}
+          style={[styles.newBtn, { backgroundColor: palette.accent }]}
+        >
+          <Ionicons name={showForm ? 'close' : 'add'} size={17} color={palette.accentForeground} />
+          <Text style={{ color: palette.accentForeground, fontSize: 13, fontWeight: '700' }}>
+            {showForm ? 'Close' : 'Remind'}
+          </Text>
+        </Pressable>
+      </GlassSurface>
+
+      {/* Fast Reminder Creator */}
+      {showForm && (
+        <GlassSurface palette={palette} radius={20} strong contentStyle={styles.cardPad}>
+          <Text style={[styles.sectionTitle, { color: palette.ink }]}>New Daily Reminder</Text>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="What should LIFELOG remind you about?"
+            placeholderTextColor={palette.inkMuted}
+            style={[
+              styles.input,
+              {
+                backgroundColor: palette.surfaceElevated,
+                borderColor: palette.line,
+                color: palette.ink,
+              },
+            ]}
+          />
+          <TextInput
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Optional context or checklist..."
+            placeholderTextColor={palette.inkMuted}
+            style={[
+              styles.input,
+              {
+                backgroundColor: palette.surfaceElevated,
+                borderColor: palette.line,
+                color: palette.ink,
+              },
+            ]}
+          />
+
+          <Text style={{ fontSize: 11, fontWeight: '700', color: palette.inkMuted }}>
+            QUICK PRESETS
+          </Text>
+          <View style={styles.rowWrap}>
+            {QUICK_TIMES.map((preset) => (
+              <Pressable
+                key={preset.label}
+                onPress={() => setScheduledDate(preset.getDate())}
+                style={[
+                  styles.chip,
+                  {
+                    borderColor: palette.line,
+                    backgroundColor: palette.surfaceElevated,
+                  },
+                ]}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: palette.inkSecondary }}>
+                  {preset.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <DateTimeField
+            label="EXACT SCHEDULE"
+            value={scheduledDate}
+            onChange={setScheduledDate}
+            palette={palette}
+            mode="datetime"
+          />
+
+          <Text style={{ fontSize: 11, fontWeight: '700', color: palette.inkMuted }}>REPEAT</Text>
+          <View style={styles.rowWrap}>
+            {RECURRENCES.map((rec) => {
+              const active = recurrence === rec.value;
+              return (
+                <Pressable
+                  key={rec.value}
+                  onPress={() => setRecurrence(rec.value)}
+                  style={[
+                    styles.chip,
+                    {
+                      borderColor: active ? palette.accent : palette.line,
+                      backgroundColor: active ? palette.accent : palette.surfaceElevated,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontFamily: MONO_FONT,
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color: active ? palette.accentForeground : palette.inkSecondary,
+                    }}
+                  >
+                    {rec.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {recurrence === 'custom' && (
+            <View
+              style={[
+                styles.customRow,
+                { backgroundColor: palette.surfaceElevated, borderColor: palette.line },
+              ]}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink, flex: 1 }}>
+                Repeat every {customDays} day{customDays === 1 ? '' : 's'}
+              </Text>
+              <Pressable
+                onPress={() => setCustomDays((n) => Math.max(1, n - 1))}
+                style={[styles.stepBtn, { borderColor: palette.line }]}
+              >
+                <Ionicons name="remove" size={15} color={palette.ink} />
+              </Pressable>
+              <Pressable
+                onPress={() => setCustomDays((n) => Math.min(365, n + 1))}
+                style={[styles.stepBtn, { borderColor: palette.line }]}
+              >
+                <Ionicons name="add" size={15} color={palette.accent} />
+              </Pressable>
+            </View>
+          )}
+
+          {linkableEntries.length > 0 && (
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: palette.inkMuted }}>
+                LINK TO TIMELINE ENTRY (OPTIONAL)
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                <Pressable
+                  onPress={() => setLinkedEntryId(null)}
+                  style={[
+                    styles.chip,
+                    {
+                      borderColor: linkedEntryId === null ? palette.accent : palette.line,
+                      backgroundColor:
+                        linkedEntryId === null ? palette.accentSoft : palette.surfaceElevated,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: linkedEntryId === null ? palette.accent : palette.inkSecondary,
+                    }}
+                  >
+                    None
+                  </Text>
+                </Pressable>
+                {linkableEntries.map((entry) => {
+                  const active = linkedEntryId === entry.id;
+                  return (
+                    <Pressable
+                      key={entry.id}
+                      onPress={() => setLinkedEntryId(entry.id)}
+                      style={[
+                        styles.chip,
+                        {
+                          maxWidth: 180,
+                          borderColor: active ? palette.accent : palette.line,
+                          backgroundColor: active ? palette.accentSoft : palette.surfaceElevated,
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '700',
+                          color: active ? palette.accent : palette.inkSecondary,
+                        }}
+                      >
+                        {entry.title}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
+          <Pressable
+            onPress={handleAdd}
+            style={[styles.fullBtn, { backgroundColor: palette.accent }]}
+          >
+            <Text style={{ color: palette.accentForeground, fontSize: 14, fontWeight: '700' }}>
+              Schedule reminder & device alert
+            </Text>
+          </Pressable>
+        </GlassSurface>
+      )}
+
+      {/* Segmented Tabs: Active / History / Delivery Logs */}
+      <GlassSurface palette={palette} radius={10} contentStyle={styles.segment}>
+        {(
+          [
+            { key: 'active', label: `Active (${activeReminders.length})` },
+            { key: 'history', label: `History (${historyReminders.length})` },
+            { key: 'logs', label: `Logs (${state.reminderLogs.length})` },
+          ] as const
+        ).map((item) => {
+          const active = pulseTab === item.key;
+          return (
+            <Pressable
+              key={item.key}
+              onPress={() => setPulseTab(item.key)}
+              style={[styles.segmentBtn, active && { backgroundColor: palette.accent }]}
+            >
+              <Text
+                style={{
+                  fontFamily: MONO_FONT,
+                  fontSize: 10.5,
+                  fontWeight: '700',
+                  color: active ? palette.accentForeground : palette.inkSecondary,
+                }}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </GlassSurface>
+
+      {/* Active Tab */}
+      {pulseTab === 'active' && (
+        <View style={styles.section}>
+          {activeReminders.length === 0 ? (
+            <GlassSurface palette={palette} radius={18} contentStyle={styles.cardPad}>
+              <Text style={{ fontSize: 13, color: palette.inkMuted, textAlign: 'center' }}>
+                No active reminders right now. Tap Remind above to schedule one with an on-device
+                alert.
+              </Text>
+            </GlassSurface>
+          ) : (
+            activeReminders.map((rem) => (
+              <GlassSurface key={rem.id} palette={palette} radius={20} contentStyle={styles.cardPad}>
+                <View style={styles.rowBetween}>
+                  <View style={styles.timePillRow}>
+                    <View
+                      style={[
+                        styles.timeBadge,
+                        {
+                          backgroundColor:
+                            rem.status === 'snoozed' ? palette.warningBg : palette.accentSoft,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name="time"
+                        size={12}
+                        color={rem.status === 'snoozed' ? palette.warning : palette.accent}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '700',
+                          color: rem.status === 'snoozed' ? palette.warning : palette.accent,
+                        }}
+                      >
+                        {formatShortDate(rem.nextExecutionAt ?? rem.scheduledAt)} ·{' '}
+                        {formatTime(rem.nextExecutionAt ?? rem.scheduledAt)}
+                      </Text>
+                    </View>
+                    <View style={[styles.pill, { backgroundColor: palette.surfaceMuted }]}>
+                      <Text
+                        style={{ fontSize: 10, fontWeight: '700', color: palette.inkSecondary }}
+                      >
+                        {formatRecurrence(rem.recurrenceRule)}
+                      </Text>
+                    </View>
+                    {rem.deviceNotificationId && (
+                      <View style={[styles.pill, { backgroundColor: palette.successBg }]}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: palette.success }}>
+                          Device alert
+                        </Text>
+                      </View>
+                    )}
+                    {rem.source === 'ai_approved' && (
+                      <View style={[styles.pill, { backgroundColor: palette.typeColors.memory.bg }]}>
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: '700',
+                            color: palette.typeColors.memory.fg,
+                          }}
+                        >
+                          Approved AI
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+
+                <Text style={[styles.remTitle, { color: palette.ink }]}>{rem.title}</Text>
+                {!!rem.description && (
+                  <Text style={{ fontSize: 12.5, lineHeight: 18, color: palette.inkSecondary }}>
+                    {rem.description}
+                  </Text>
+                )}
+
+                {rem.entryId && (
+                  <Pressable onPress={() => openEntryDetail(rem.entryId!)}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: palette.accent }}>
+                      View linked timeline entry →
+                    </Text>
+                  </Pressable>
+                )}
+
+                <View style={styles.rowWrap}>
+                  <Pressable
+                    onPress={() => completeReminder(rem.id, true)}
+                    style={[styles.smallPrimary, { backgroundColor: palette.accent }]}
+                  >
+                    <Ionicons name="checkmark" size={14} color={palette.accentForeground} />
+                    <Text
+                      style={{ color: palette.accentForeground, fontSize: 12, fontWeight: '700' }}
+                    >
+                      {rem.recurrenceRule ? 'Done → Next' : 'Done'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => snoozeReminder(rem.id, 15)}
+                    style={[
+                      styles.smallOutline,
+                      { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+                    ]}
+                  >
+                    <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700' }}>
+                      +15m
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => snoozeReminder(rem.id, 60)}
+                    style={[
+                      styles.smallOutline,
+                      { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+                    ]}
+                  >
+                    <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700' }}>+1h</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => dismissReminder(rem.id)}
+                    style={[styles.smallOutline, { borderColor: 'transparent' }]}
+                  >
+                    <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '600' }}>
+                      Dismiss
+                    </Text>
+                  </Pressable>
+                </View>
+              </GlassSurface>
+            ))
+          )}
+        </View>
+      )}
+
+      {/* History Tab */}
+      {pulseTab === 'history' && (
+        <View style={styles.section}>
+          {historyReminders.length === 0 ? (
+            <GlassSurface palette={palette} radius={18} contentStyle={styles.cardPad}>
+              <Text style={{ fontSize: 13, color: palette.inkMuted, textAlign: 'center' }}>
+                Completed and dismissed reminders appear here.
+              </Text>
+            </GlassSurface>
+          ) : (
+            historyReminders.map((rem) => (
+              <GlassSurface key={rem.id} palette={palette} radius={18} contentStyle={styles.cardPad}>
+                <View style={styles.rowBetween}>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <View style={styles.timePillRow}>
+                      <View
+                        style={[
+                          styles.pill,
+                          {
+                            backgroundColor:
+                              rem.status === 'completed'
+                                ? palette.successBg
+                                : palette.surfaceMuted,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: '700',
+                            color:
+                              rem.status === 'completed'
+                                ? palette.success
+                                : palette.inkSecondary,
+                          }}
+                        >
+                          {rem.status.toUpperCase()}
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 11, color: palette.inkMuted }}>
+                        {formatShortDate(rem.updatedAt)} · {formatTime(rem.updatedAt)}
+                      </Text>
+                    </View>
+                    <Text style={[styles.remTitle, { color: palette.ink }]}>{rem.title}</Text>
+                  </View>
+                  <Pressable onPress={() => confirmDelete(rem.id, rem.title)} hitSlop={8}>
+                    <Ionicons name="trash-outline" size={17} color={palette.danger} />
+                  </Pressable>
+                </View>
+              </GlassSurface>
+            ))
+          )}
+        </View>
+      )}
+
+      {/* Delivery Logs Tab */}
+      {pulseTab === 'logs' && (
+        <View style={styles.section}>
+          {state.reminderLogs.length === 0 ? (
+            <GlassSurface palette={palette} radius={18} contentStyle={styles.cardPad}>
+              <Text style={{ fontSize: 13, color: palette.inkMuted, textAlign: 'center' }}>
+                Delivery events and quiet-hours deferrals are tracked separately from reminder
+                status and appear here.
+              </Text>
+            </GlassSurface>
+          ) : (
+            state.reminderLogs.map((log) => (
+              <GlassSurface key={log.id} palette={palette} radius={16} contentStyle={styles.cardPad}>
+                <View style={styles.rowBetween}>
+                  <Text
+                    style={{ fontSize: 13.5, fontWeight: '700', color: palette.ink, flex: 1 }}
+                    numberOfLines={1}
+                  >
+                    {reminderTitleMap.get(log.reminderId) ?? 'Reminder'}
+                  </Text>
+                  <View
+                    style={[
+                      styles.pill,
+                      {
+                        backgroundColor:
+                          log.deliveryStatus === 'delivered'
+                            ? palette.successBg
+                            : log.deliveryStatus === 'deferred'
+                              ? palette.warningBg
+                              : palette.dangerBg,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        color:
+                          log.deliveryStatus === 'delivered'
+                            ? palette.success
+                            : log.deliveryStatus === 'deferred'
+                              ? palette.warning
+                              : palette.danger,
+                      }}
+                    >
+                      {log.deliveryStatus.toUpperCase()}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={{ fontSize: 11.5, color: palette.inkMuted }}>
+                  Channel: {log.channel.replace('_', ' ')} · Scheduled{' '}
+                  {formatShortDate(log.scheduledFor)} {formatTime(log.scheduledFor)}
+                </Text>
+              </GlassSurface>
+            ))
+          )}
+        </View>
+      )}
+
+      {/* 02 — AI Contextual Suggestions */}
+      <View style={styles.section}>
+        <SectionHeader
+          index="02"
+          title="Contextual Suggestions"
+          palette={palette}
+          right={
+            <Text style={{ fontFamily: MONO_FONT, fontSize: 10, fontWeight: '700', color: palette.inkMuted }}>
+              APPROVAL REQUIRED
+            </Text>
+          }
+        />
+
+        {!state.settings.aiEnabled ? (
+          <GlassSurface palette={palette} radius={18} contentStyle={styles.cardPad}>
+            <Text style={{ fontSize: 13, color: palette.inkSecondary }}>
+              AI assistance is turned off in Settings. Your scheduled reminders remain 100% active.
+            </Text>
+          </GlassSurface>
+        ) : pendingSuggestions.length === 0 ? (
+          <GlassSurface palette={palette} radius={18} contentStyle={styles.cardPad}>
+            <Text style={{ fontSize: 12.5, color: palette.inkMuted }}>
+              No pending suggestions. AI never silently modifies your timeline.
+            </Text>
+          </GlassSurface>
+        ) : (
+          pendingSuggestions.map((sug) => (
+            <GlassSurface
+              key={sug.id}
+              palette={palette}
+              radius={20}
+              borderColor={palette.typeColors.memory.border}
+              contentStyle={styles.cardPad}
+            >
+              <View style={styles.rowBetween}>
+                <View style={[styles.pill, { backgroundColor: palette.typeColors.memory.bg }]}>
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      fontWeight: '800',
+                      color: palette.typeColors.memory.fg,
+                    }}
+                  >
+                    AI SUGGESTION
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 11, color: palette.inkMuted }}>
+                  {formatShortDate(sug.suggestedAt)}
+                </Text>
+              </View>
+              <Text style={[styles.remTitle, { color: palette.ink }]}>{sug.title}</Text>
+              <Text style={{ fontSize: 12.5, lineHeight: 18, color: palette.inkSecondary }}>
+                {sug.rationale}
+              </Text>
+              <View style={styles.rowWrap}>
+                <Pressable
+                  onPress={() => approveSuggestion(sug.id)}
+                  style={[styles.smallPrimary, { backgroundColor: palette.accent }]}
+                >
+                  <Ionicons name="checkmark" size={14} color={palette.accentForeground} />
+                  <Text style={{ color: palette.accentForeground, fontSize: 12, fontWeight: '700' }}>
+                    Approve & schedule
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => dismissSuggestion(sug.id)}
+                  style={[
+                    styles.smallOutline,
+                    { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+                  ]}
+                >
+                  <Text style={{ color: palette.inkSecondary, fontSize: 12, fontWeight: '700' }}>
+                    Dismiss
+                  </Text>
+                </Pressable>
+              </View>
+            </GlassSurface>
+          ))
+        )}
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { padding: 16, paddingBottom: 120, gap: 16 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', padding: 18, gap: 12 },
+  eyebrow: { fontFamily: MONO_FONT, fontSize: 10.5, fontWeight: '700', letterSpacing: 1.2 },
+  heading: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+  newBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 8,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  segment: { flexDirection: 'row', padding: 3, gap: 3 },
+  segmentBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 7 },
+  cardPad: { padding: 16, gap: 10 },
+  section: { gap: 10 },
+  sectionTitle: { fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
+  remTitle: { fontSize: 15, fontWeight: '700' },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  timePillRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  timeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontSize: 14,
+  },
+  chip: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 7 },
+  customRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  stepBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fullBtn: { borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
+  pill: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3.5 },
+  smallPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+  },
+  smallOutline: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+});
