@@ -129,13 +129,36 @@ test.describe.serial('LIFELOG Full-System E2E Verification (12 Required Workflow
     // Sign in with fresh un-onboarded disposable Account A -> redirects to /onboarding
     await loginViaUi(pageA, emailA, password);
     await pageA.waitForURL('**/onboarding', { timeout: 20_000 });
-    await expect(pageA.getByRole('heading', { name: /Configure your personal timeline/i })).toBeVisible();
+    // Complete multi-step onboarding (Screens 08–16): About -> Timezone -> Appearance -> Reminders -> Permission -> Intro -> First Memory -> Complete
+    await expect(pageA.getByRole('heading', { name: /About you\./i })).toBeVisible();
+    await pageA.getByLabel(/^Display Name/i).fill('QA E2E Alpha');
+    await pageA.getByRole('button', { name: /^Continue$/i }).click();
 
-    // Complete onboarding with display name, UTC timezone, and Dark theme
-    await pageA.getByLabel(/^Display name/i).fill('QA E2E Alpha');
+    await expect(pageA.getByRole('heading', { name: /Your timezone\./i })).toBeVisible();
     await pageA.getByLabel(/^Timezone/i).selectOption('UTC');
-    await pageA.getByRole('radio', { name: /Dark/i }).click();
-    await pageA.getByRole('button', { name: /Complete setup & enter LIFELOG/i }).click();
+    await pageA.getByRole('button', { name: /^Continue$/i }).click();
+
+    await expect(pageA.getByRole('heading', { name: /Choose your appearance\./i })).toBeVisible();
+    await pageA.getByRole('radio', { name: /^Dark\b/i }).click();
+    await expect(pageA.locator('html')).toHaveClass(/dark/);
+    await pageA.getByRole('button', { name: /^Continue$/i }).click();
+
+    await expect(pageA.getByRole('heading', { name: /Set up your reminders\./i })).toBeVisible();
+    await pageA.getByRole('button', { name: /^Continue$/i }).click();
+
+    await expect(pageA.getByRole('heading', { name: /Allow Notifications\?/i })).toBeVisible();
+    await pageA.getByRole('button', { name: /Skip for now/i }).click();
+
+    await expect(pageA.getByRole('heading', { name: /Your timeline\./i })).toBeVisible();
+    await pageA.getByRole('button', { name: /Skip tour/i }).click();
+
+    await expect(
+      pageA.getByRole('heading', { name: /What would you like LIFELOG to remember\?/i })
+    ).toBeVisible();
+    await pageA.getByRole('button', { name: /Skip for now/i }).click();
+
+    await expect(pageA.getByRole('heading', { name: /Welcome to LIFELOG!/i })).toBeVisible();
+    await pageA.getByRole('button', { name: /Enter LIFELOG/i }).click();
 
     await pageA.waitForURL('**/home', { timeout: 20_000 });
     await expect(pageA.getByRole('heading', { name: /QA E2E Alpha/i })).toBeVisible();
@@ -325,6 +348,20 @@ test.describe.serial('LIFELOG Full-System E2E Verification (12 Required Workflow
 
     await pageA.getByRole('tab', { name: /History/i }).click();
     await expect(pageA.getByText('One-off parcel pickup', { exact: true })).toBeVisible();
+
+    // Wait for both reminders to finish persisting before Workflow 7 navigates away
+    await expect
+      .poll(
+        async () => {
+          const { data } = await adminClient
+            .from('reminders')
+            .select('id')
+            .eq('user_id', userAId);
+          return (data ?? []).length;
+        },
+        { timeout: 12_000 }
+      )
+      .toBeGreaterThanOrEqual(2);
   });
 
   test('Workflow 7: Daily Reflection save, same-day prefilled reload & atomic upsert without duplicates', async () => {

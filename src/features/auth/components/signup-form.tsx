@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AtSign, Lock, UserRound } from 'lucide-react';
+import { AtSign, Eye, EyeOff, Lock, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,8 @@ export function SignUpForm({ localPreviewMode = false }: SignUpFormProps) {
   const router = useRouter();
   const [serverState, setServerState] = React.useState<ActionResult | null>(null);
   const [isPending, startTransition] = React.useTransition();
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [showConfirm, setShowConfirm] = React.useState(false);
 
   const {
     register,
@@ -44,7 +46,10 @@ export function SignUpForm({ localPreviewMode = false }: SignUpFormProps) {
     setServerState(null);
 
     if (localPreviewMode) {
-      saveLocalPreviewAccount({ email: values.email, displayName: values.displayName });
+      saveLocalPreviewAccount({
+        email: values.email,
+        displayName: values.displayName || values.email.split('@')[0],
+      });
       router.push('/onboarding');
       return;
     }
@@ -59,9 +64,12 @@ export function SignUpForm({ localPreviewMode = false }: SignUpFormProps) {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-center text-[17px] font-semibold tracking-tight text-ink">
-        Create your lifelog account.
-      </h1>
+      <div className="space-y-1 text-center">
+        <h1 className="text-[17px] font-semibold tracking-tight text-ink">
+          Create your account.
+        </h1>
+        <p className="text-xs text-ink-secondary">Start your LIFELOG journey.</p>
+      </div>
 
       {localPreviewMode && (
         <Alert variant="info" title="Local Frontend Preview">
@@ -88,7 +96,7 @@ export function SignUpForm({ localPreviewMode = false }: SignUpFormProps) {
               id="signup-name"
               type="text"
               autoComplete="name"
-              placeholder="Display name"
+              placeholder="Display name (optional)"
               hasError={Boolean(errors.displayName)}
               className="h-10 rounded-lg pl-9"
               {...register('displayName')}
@@ -138,13 +146,25 @@ export function SignUpForm({ localPreviewMode = false }: SignUpFormProps) {
             />
             <Input
               id="signup-password"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               placeholder="Password (10+ chars, letter & number)"
               hasError={Boolean(errors.password)}
-              className="h-10 rounded-lg pl-9"
+              className="h-10 rounded-lg pl-9 pr-10"
               {...register('password')}
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-ink-muted hover:text-ink cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff className="size-4" aria-hidden="true" />
+              ) : (
+                <Eye className="size-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
           {errors.password && (
             <p className="text-xs text-status-danger" role="alert">
@@ -164,13 +184,25 @@ export function SignUpForm({ localPreviewMode = false }: SignUpFormProps) {
             />
             <Input
               id="signup-confirm"
-              type="password"
+              type={showConfirm ? 'text' : 'password'}
               autoComplete="new-password"
               placeholder="Confirm your password"
               hasError={Boolean(errors.confirmPassword)}
-              className="h-10 rounded-lg pl-9"
+              className="h-10 rounded-lg pl-9 pr-10"
               {...register('confirmPassword')}
             />
+            <button
+              type="button"
+              onClick={() => setShowConfirm((prev) => !prev)}
+              aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-ink-muted hover:text-ink cursor-pointer"
+            >
+              {showConfirm ? (
+                <EyeOff className="size-4" aria-hidden="true" />
+              ) : (
+                <Eye className="size-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
           {errors.confirmPassword && (
             <p className="text-xs text-status-danger" role="alert">
@@ -184,7 +216,7 @@ export function SignUpForm({ localPreviewMode = false }: SignUpFormProps) {
           className="mt-1 h-10 w-full rounded-lg font-medium"
           disabled={isPending}
         >
-          {isPending ? 'Creating account...' : 'Create account'}
+          {isPending ? 'Creating account...' : 'Create Account'}
         </Button>
       </form>
 
@@ -195,7 +227,7 @@ export function SignUpForm({ localPreviewMode = false }: SignUpFormProps) {
             href="/login"
             className="font-medium text-ink underline underline-offset-2 hover:text-ink-secondary transition-colors"
           >
-            Sign in
+            Sign In
           </Link>
         </p>
         <AuthPrivacyNotice />

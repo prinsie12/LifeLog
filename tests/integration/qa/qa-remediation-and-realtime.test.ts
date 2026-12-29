@@ -163,7 +163,7 @@ describeLive('QA Remediation Live Integration: Reflections Upsert, Milestones CR
     expect(entriesRes.data?.[0]?.content).toBe('Updated reflection content');
     expect(refsRes.data).toHaveLength(1);
     expect(refsRes.data?.[0]?.mood_score).toBe(5);
-  });
+  }, 20_000);
 
   it('BUG-004: supports full relational public.milestones CRUD linked to goals with strict cross-account RLS', async () => {
     const { data: goal, error: goalErr } = await clientA1
@@ -212,7 +212,7 @@ describeLive('QA Remediation Live Integration: Reflections Upsert, Milestones CR
     // Cleanup milestone
     const { error: delErr } = await clientA1.from('milestones').delete().eq('id', ms!.id);
     expect(delErr).toBeNull();
-  });
+  }, 20_000);
 
   it('BUG-005 & Storage integrity: removes private Storage objects without orphans on individual attachment and entry deletion', async () => {
     const { data: entry } = await clientA1
@@ -266,7 +266,7 @@ describeLive('QA Remediation Live Integration: Reflections Upsert, Milestones CR
       .from('lifelog-media')
       .list(`${userAId}/${entry!.id}`);
     expect(listed ?? []).toHaveLength(0);
-  });
+  }, 20_000);
 
   it('handles special characters, SQL-injection strings, and empty queries safely in search_timeline_entries RPC', async () => {
     await clientA1.from('timeline_entries').insert({
@@ -298,7 +298,7 @@ describeLive('QA Remediation Live Integration: Reflections Upsert, Milestones CR
     const bSearch = await clientB.rpc('search_timeline_entries', { p_query: 'Special SQL' });
     expect(bSearch.error).toBeNull();
     expect(bSearch.data).toEqual([]);
-  });
+  }, 20_000);
 
   it('delivers live Supabase Realtime postgres_changes between two authenticated sessions with strict cross-account isolation', async () => {
     const receivedA: Array<{ table: string; eventType: string }> = [];
@@ -362,8 +362,8 @@ describeLive('QA Remediation Live Integration: Reflections Upsert, Milestones CR
       .update({ theme: 'dark' })
       .eq('user_id', userAId);
 
-    // Wait up to 6s for Realtime delivery
-    const deadline = Date.now() + 6000;
+    // Wait up to 12s for cross-region Realtime delivery
+    const deadline = Date.now() + 12_000;
     while (
       Date.now() < deadline &&
       (!receivedA.some((e) => e.table === 'timeline_entries') ||

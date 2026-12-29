@@ -71,18 +71,31 @@ export async function signUpAction(rawInput: SignUpInput): Promise<ActionResult>
   const supabase = await createClient();
   const origin = getSafeAppOrigin();
 
+  const derivedDisplayName =
+    parsed.data.displayName.trim() ||
+    parsed.data.email.split('@')[0]?.slice(0, 120) ||
+    'LIFELOG Member';
+
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       emailRedirectTo: `${origin}/auth/callback?next=/onboarding`,
       data: {
-        display_name: parsed.data.displayName,
+        display_name: derivedDisplayName,
       },
     },
   });
 
   if (error) {
+    const lower = error.message.toLowerCase();
+    if (lower.includes('already registered') || lower.includes('already exists')) {
+      return {
+        ok: false,
+        code: 'AUTH_ERROR',
+        error: 'An account with this email already exists. Try signing in instead.',
+      };
+    }
     return {
       ok: false,
       code: 'AUTH_ERROR',
@@ -173,6 +186,61 @@ export async function resendVerificationAction(
     ok: true,
     message:
       'If an unverified account exists for that email address, a fresh verification link has been sent.',
+  };
+}
+
+export async function checkEmailVerificationStatusAction(): Promise<{
+  verified: boolean;
+  hasSession: boolean;
+  onboardingCompleted: boolean;
+  message: string;
+}> {
+  if (!getSupabasePublicConfig()) {
+    return {
+      verified: false,
+      hasSession: false,
+      onboardingCompleted: false,
+      message: 'Authentication service is not configured.',
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    return {
+      verified: false,
+      hasSession: false,
+      onboardingCompleted: false,
+      message:
+        'Not signed in yet. After clicking the verification link in your inbox, continue via the link or sign in with your password.',
+    };
+  }
+
+  const isConfirmed = Boolean(user.email_confirmed_at);
+  if (!isConfirmed) {
+    return {
+      verified: false,
+      hasSession: true,
+      onboardingCompleted: false,
+      message: 'Your email is not verified yet. Open the link in your inbox and check again.',
+    };
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('onboarding_completed_at')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  return {
+    verified: true,
+    hasSession: true,
+    onboardingCompleted: Boolean(profile?.onboarding_completed_at),
+    message: 'Email verified! Your account is ready to set up.',
   };
 }
 

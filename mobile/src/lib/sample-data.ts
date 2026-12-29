@@ -19,10 +19,21 @@ export function createInitialMobileState(): MobileWorkspaceState {
     version: 1,
     signedIn: false,
     onboardingCompleted: false,
+    onboardingState: {
+      status: 'not_started',
+      currentStep: 8,
+      completedSteps: [],
+      skippedSteps: [],
+      updatedAt: null,
+      completedAt: null,
+    },
+    notificationPermissionStatus: 'unknown',
     profile: {
       displayName: 'Personal Workspace',
       email: '',
       timezone: detectedTz,
+      avatarStoragePath: null,
+      avatarPreviewUrl: null,
     },
     settings: {
       theme: 'light',

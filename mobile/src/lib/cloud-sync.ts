@@ -377,14 +377,72 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
   const quietStart = (settingsRow?.quiet_hours_start as string | null) ?? null;
   const quietEnd = (settingsRow?.quiet_hours_end as string | null) ?? null;
 
+  const rawPrefs =
+    settingsRow?.preferences &&
+    typeof settingsRow.preferences === 'object' &&
+    !Array.isArray(settingsRow.preferences)
+      ? (settingsRow.preferences as Record<string, unknown>)
+      : {};
+  const rawOnb =
+    rawPrefs.onboarding && typeof rawPrefs.onboarding === 'object'
+      ? (rawPrefs.onboarding as Record<string, unknown>)
+      : null;
+  const rawPerm =
+    rawPrefs.notificationPermission && typeof rawPrefs.notificationPermission === 'object'
+      ? (rawPrefs.notificationPermission as Record<string, unknown>)
+      : null;
+
+  const avatarStoragePath = (profileRow?.avatar_storage_path as string | null) ?? null;
+  let avatarPreviewUrl: string | null = null;
+  if (avatarStoragePath) {
+    try {
+      const { data: signedAvatar } = await supabase.storage
+        .from(MEDIA_BUCKET)
+        .createSignedUrl(avatarStoragePath, SIGNED_URL_EXPIRY_SECONDS);
+      avatarPreviewUrl = signedAvatar?.signedUrl ?? null;
+    } catch {
+      avatarPreviewUrl = null;
+    }
+  }
+
   return {
     version: 1,
     signedIn: true,
     onboardingCompleted: Boolean(profileRow?.onboarding_completed_at),
+    onboardingState: {
+      status: profileRow?.onboarding_completed_at
+        ? 'completed'
+        : rawOnb?.status === 'in_progress'
+          ? 'in_progress'
+          : 'not_started',
+      currentStep:
+        typeof rawOnb?.currentStep === 'number'
+          ? Math.max(8, Math.min(16, Math.round(rawOnb.currentStep)))
+          : 8,
+      completedSteps: Array.isArray(rawOnb?.completedSteps)
+        ? (rawOnb.completedSteps.filter((v): v is string => typeof v === 'string'))
+        : [],
+      skippedSteps: Array.isArray(rawOnb?.skippedSteps)
+        ? (rawOnb.skippedSteps.filter((v): v is string => typeof v === 'string'))
+        : [],
+      updatedAt: typeof rawOnb?.updatedAt === 'string' ? rawOnb.updatedAt : null,
+      completedAt:
+        typeof rawOnb?.completedAt === 'string'
+          ? rawOnb.completedAt
+          : ((profileRow?.onboarding_completed_at as string | null) ?? null),
+    },
+    notificationPermissionStatus:
+      rawPerm?.status === 'granted' ||
+      rawPerm?.status === 'denied' ||
+      rawPerm?.status === 'unsupported'
+        ? rawPerm.status
+        : 'unknown',
     profile: {
       displayName: (profileRow?.display_name as string) || user.email?.split('@')[0] || 'LIFELOG Member',
       email: user.email ?? '',
       timezone: (profileRow?.timezone as string) || 'UTC',
+      avatarStoragePath,
+      avatarPreviewUrl,
     },
     settings: {
       theme: toThemePreference(settingsRow?.theme),
@@ -406,16 +464,109 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
   };
 }
 
+export async function cloudUploadAvatar(
+  uri: string,
+  mimeType = 'image/jpeg',
+  fileName = 'avatar.jpg'
+): Promise<{ storagePath: string; signedUrl: string }> {
+  const { supabase, user } = await requireSessionUser();
+  const safeName = sanitizeFileName(fileName);
+  const storagePath = `${user.id}/avatar/${Date.now()}-${safeName}`;
+  const resp = await fetch(uri);
+  const buffer = await resp.arrayBuffer();
+  const { error } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(storagePath, buffer, { contentType: mimeType, upsert: true });
+  if (error) throw error;
+  const { data } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_EXPIRY_SECONDS);
+  return { storagePath, signedUrl: data?.signedUrl ?? uri };
+}
+
+export async function cloudSaveOnboardingProgress(input: {
+  onboardingState: NonNullable<MobileWorkspaceState['onboardingState']>;
+  notificationPermissionStatus?: MobileWorkspaceState['notificationPermissionStatus'];
+  displayName?: string;
+  avatarStoragePath?: string | null;
+  timezone?: string;
+  theme?: ThemePreference;
+  inAppNotificationsEnabled?: boolean;
+  aiEnabled?: boolean;
+  quietHoursEnabled?: boolean;
+  quietHoursStart?: string;
+  quietHoursEnd?: string;
+}): Promise<void> {
+  const { supabase, user } = await requireSessionUser();
+
+  const { data: settingsRow } = await supabase
+    .from('user_settings')
+    .select('preferences')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  const existingPrefs =
+    settingsRow?.preferences &&
+    typeof settingsRow.preferences === 'object' &&
+    !Array.isArray(settingsRow.preferences)
+      ? { ...(settingsRow.preferences as Record<string, unknown>) }
+      : {};
+  existingPrefs.onboarding = input.onboardingState;
+  if (input.notificationPermissionStatus) {
+    existingPrefs.notificationPermission = {
+      status: input.notificationPermissionStatus,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  const profilePatch: Record<string, unknown> = {};
+  if (input.displayName !== undefined) profilePatch.display_name = input.displayName.trim();
+  if (input.timezone !== undefined) profilePatch.timezone = input.timezone;
+  if (input.avatarStoragePath !== undefined) {
+    profilePatch.avatar_storage_path = input.avatarStoragePath;
+  }
+
+  const settingsPatch: Record<string, unknown> = { preferences: existingPrefs };
+  if (input.theme !== undefined) settingsPatch.theme = input.theme;
+  if (input.inAppNotificationsEnabled !== undefined) {
+    settingsPatch.in_app_notifications_enabled = input.inAppNotificationsEnabled;
+  }
+  if (input.aiEnabled !== undefined) settingsPatch.ai_enabled = input.aiEnabled;
+  if (input.quietHoursEnabled !== undefined) {
+    settingsPatch.quiet_hours_start = input.quietHoursEnabled
+      ? `${input.quietHoursStart ?? '22:00'}:00`
+      : null;
+    settingsPatch.quiet_hours_end = input.quietHoursEnabled
+      ? `${input.quietHoursEnd ?? '07:00'}:00`
+      : null;
+  }
+
+  const ops: PromiseLike<{ error: unknown }>[] = [
+    supabase.from('user_settings').update(settingsPatch).eq('user_id', user.id),
+  ];
+  if (Object.keys(profilePatch).length > 0) {
+    ops.push(supabase.from('profiles').update(profilePatch).eq('user_id', user.id));
+  }
+  const results = await Promise.all(ops);
+  for (const res of results) {
+    if (res.error) throw res.error;
+  }
+}
+
 export async function cloudCompleteOnboarding(input: {
   displayName: string;
   timezone: string;
   theme: ThemePreference;
   inAppNotificationsEnabled: boolean;
+  aiEnabled?: boolean;
   quietHoursEnabled: boolean;
   quietHoursStart: string;
   quietHoursEnd: string;
+  avatarStoragePath?: string | null;
+  onboardingState?: MobileWorkspaceState['onboardingState'];
+  notificationPermissionStatus?: MobileWorkspaceState['notificationPermissionStatus'];
 }): Promise<void> {
-  const { supabase } = await requireSessionUser();
+  const { supabase, user } = await requireSessionUser();
   const { error } = await supabase.rpc('complete_user_onboarding', {
     p_display_name: input.displayName.trim(),
     p_timezone: input.timezone,
@@ -426,6 +577,24 @@ export async function cloudCompleteOnboarding(input: {
     p_quiet_hours_end: input.quietHoursEnabled ? `${input.quietHoursEnd}:00` : null,
   });
   if (error) throw error;
+
+  const nowIso = new Date().toISOString();
+  await cloudSaveOnboardingProgress({
+    onboardingState: {
+      status: 'completed',
+      currentStep: 16,
+      completedSteps: input.onboardingState?.completedSteps ?? ['complete'],
+      skippedSteps: input.onboardingState?.skippedSteps ?? [],
+      updatedAt: nowIso,
+      completedAt: nowIso,
+    },
+    notificationPermissionStatus: input.notificationPermissionStatus,
+    avatarStoragePath: input.avatarStoragePath,
+    aiEnabled: input.aiEnabled,
+  }).catch(() => {
+    // Primary atomic RPC already succeeded
+  });
+  void user;
 }
 
 export async function cloudUpdateProfile(patch: {

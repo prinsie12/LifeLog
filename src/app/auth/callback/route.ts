@@ -82,7 +82,10 @@ export async function GET(request: NextRequest) {
       .maybeSingle();
 
     if (!profile?.onboarding_completed_at) {
-      return NextResponse.redirect(new URL('/onboarding', origin));
+      const confirmedUrl = new URL('/auth/confirmed', origin);
+      confirmedUrl.searchParams.set('verified', '1');
+      confirmedUrl.searchParams.set('next', '/onboarding');
+      return NextResponse.redirect(confirmedUrl);
     }
   }
 

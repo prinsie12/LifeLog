@@ -15,6 +15,7 @@ import {
   cloudDeleteReminder,
   cloudMarkNotificationsRead,
   cloudSaveDailyReflection,
+  cloudSaveOnboardingProgress,
   cloudUpdateEntry,
   cloudUpdateGoal,
   cloudUpdateMilestone,
@@ -22,6 +23,7 @@ import {
   cloudUpdateReminder,
   cloudUpdateSettings,
   cloudUpdateSuggestion,
+  cloudUploadAvatar,
   ensureUuid,
   fetchMobileCloudWorkspace,
   makeUuid,
@@ -109,18 +111,48 @@ interface WorkspaceContextValue {
     email: string,
     code: string
   ) => Promise<{ ok: boolean; error?: string }>;
+  authCheckVerification: () => Promise<{
+    verified: boolean;
+    error?: string;
+  }>;
   authResendVerification: (email: string) => Promise<{ ok: boolean; error?: string }>;
   authRequestPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
   authUpdatePassword: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   refreshCloudWorkspace: () => Promise<void>;
   deleteCloudAccount: (confirmation: string) => Promise<{ ok: boolean; error?: string }>;
   signInLocal: (email: string, displayName?: string, skipOnboarding?: boolean) => void;
+  uploadOnboardingAvatar: (
+    uri: string,
+    mimeType?: string,
+    fileName?: string
+  ) => Promise<{ storagePath: string | null; previewUrl: string }>;
+  saveOnboardingProgress: (input: {
+    stepId: string;
+    nextStep: number;
+    skipped?: boolean;
+    displayName?: string;
+    avatarStoragePath?: string | null;
+    avatarPreviewUrl?: string | null;
+    timezone?: string;
+    theme?: ThemePreference;
+    inAppNotificationsEnabled?: boolean;
+    aiEnabled?: boolean;
+    quietHoursEnabled?: boolean;
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
+    notificationPermissionStatus?: MobileWorkspaceState['notificationPermissionStatus'];
+  }) => Promise<void>;
   completeOnboarding: (input: {
     displayName: string;
     timezone: string;
     theme: ThemePreference;
     inAppNotificationsEnabled: boolean;
+    aiEnabled?: boolean;
     quietHoursEnabled: boolean;
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
+    avatarStoragePath?: string | null;
+    notificationPermissionStatus?: MobileWorkspaceState['notificationPermissionStatus'];
   }) => void;
   signOutLocal: () => void;
   createEntry: (input: CreateEntryInput) => void;
@@ -528,6 +560,31 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [hydrateFromCloud, showToast]
   );
 
+  const authCheckVerification = React.useCallback(async (): Promise<{
+    verified: boolean;
+    error?: string;
+  }> => {
+    if (!mobileSupabase) {
+      return { verified: false, error: 'Supabase is not configured on this build.' };
+    }
+    const { data, error } = await mobileSupabase.auth.getUser();
+    if (error || !data.user) {
+      return {
+        verified: false,
+        error:
+          'Not signed in yet. Open the verification link in your inbox (or enter your 6-digit code), then sign in.',
+      };
+    }
+    if (!data.user.email_confirmed_at) {
+      return {
+        verified: false,
+        error: 'Email is not verified yet. Open the link in your inbox and check again.',
+      };
+    }
+    await hydrateFromCloud();
+    return { verified: true };
+  }, [hydrateFromCloud]);
+
   const authResendVerification = React.useCallback(
     async (email: string): Promise<{ ok: boolean; error?: string }> => {
       if (!mobileSupabase) {
@@ -636,30 +693,179 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const uploadOnboardingAvatar = React.useCallback(
+    async (
+      uri: string,
+      mimeType = 'image/jpeg',
+      fileName = 'avatar.jpg'
+    ): Promise<{ storagePath: string | null; previewUrl: string }> => {
+      if (!cloudEnabled) {
+        setState((prev) => ({
+          ...prev,
+          profile: { ...prev.profile, avatarPreviewUrl: uri },
+        }));
+        return { storagePath: null, previewUrl: uri };
+      }
+      const res = await cloudUploadAvatar(uri, mimeType, fileName);
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          avatarStoragePath: res.storagePath,
+          avatarPreviewUrl: res.signedUrl,
+        },
+      }));
+      return { storagePath: res.storagePath, previewUrl: res.signedUrl };
+    },
+    [cloudEnabled]
+  );
+
+  const saveOnboardingProgress = React.useCallback(
+    async (input: {
+      stepId: string;
+      nextStep: number;
+      skipped?: boolean;
+      displayName?: string;
+      avatarStoragePath?: string | null;
+      avatarPreviewUrl?: string | null;
+      timezone?: string;
+      theme?: ThemePreference;
+      inAppNotificationsEnabled?: boolean;
+      aiEnabled?: boolean;
+      quietHoursEnabled?: boolean;
+      quietHoursStart?: string;
+      quietHoursEnd?: string;
+      notificationPermissionStatus?: MobileWorkspaceState['notificationPermissionStatus'];
+    }) => {
+      const nowIso = new Date().toISOString();
+      const prevOnb = stateRef.current.onboardingState ?? {
+        status: 'not_started' as const,
+        currentStep: 8,
+        completedSteps: [] as string[],
+        skippedSteps: [] as string[],
+        updatedAt: null,
+        completedAt: null,
+      };
+      const completedSteps = input.skipped
+        ? prevOnb.completedSteps.filter((id) => id !== input.stepId)
+        : Array.from(new Set([...prevOnb.completedSteps, input.stepId]));
+      const skippedSteps = input.skipped
+        ? Array.from(new Set([...prevOnb.skippedSteps, input.stepId]))
+        : prevOnb.skippedSteps.filter((id) => id !== input.stepId);
+
+      const nextOnb = {
+        status: 'in_progress' as const,
+        currentStep: Math.max(8, Math.min(16, input.nextStep)),
+        completedSteps,
+        skippedSteps,
+        updatedAt: nowIso,
+        completedAt: prevOnb.completedAt,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        onboardingState: nextOnb,
+        notificationPermissionStatus:
+          input.notificationPermissionStatus ?? prev.notificationPermissionStatus,
+        profile: {
+          ...prev.profile,
+          displayName:
+            input.displayName !== undefined
+              ? input.displayName.trim() || prev.profile.displayName
+              : prev.profile.displayName,
+          timezone: input.timezone ?? prev.profile.timezone,
+          avatarStoragePath:
+            input.avatarStoragePath !== undefined
+              ? input.avatarStoragePath
+              : prev.profile.avatarStoragePath,
+          avatarPreviewUrl:
+            input.avatarPreviewUrl !== undefined
+              ? input.avatarPreviewUrl
+              : prev.profile.avatarPreviewUrl,
+        },
+        settings: {
+          ...prev.settings,
+          theme: input.theme ?? prev.settings.theme,
+          inAppNotificationsEnabled:
+            input.inAppNotificationsEnabled ?? prev.settings.inAppNotificationsEnabled,
+          aiEnabled: input.aiEnabled ?? prev.settings.aiEnabled,
+          quietHoursEnabled: input.quietHoursEnabled ?? prev.settings.quietHoursEnabled,
+          quietHoursStart: input.quietHoursStart ?? prev.settings.quietHoursStart,
+          quietHoursEnd: input.quietHoursEnd ?? prev.settings.quietHoursEnd,
+        },
+      }));
+
+      if (cloudEnabled && stateRef.current.signedIn) {
+        await cloudSaveOnboardingProgress({
+          onboardingState: nextOnb,
+          notificationPermissionStatus: input.notificationPermissionStatus,
+          displayName: input.displayName,
+          avatarStoragePath: input.avatarStoragePath,
+          timezone: input.timezone,
+          theme: input.theme,
+          inAppNotificationsEnabled: input.inAppNotificationsEnabled,
+          aiEnabled: input.aiEnabled,
+          quietHoursEnabled: input.quietHoursEnabled,
+          quietHoursStart: input.quietHoursStart,
+          quietHoursEnd: input.quietHoursEnd,
+        });
+      }
+    },
+    [cloudEnabled]
+  );
+
   const completeOnboarding = React.useCallback(
     (input: {
       displayName: string;
       timezone: string;
       theme: ThemePreference;
       inAppNotificationsEnabled: boolean;
+      aiEnabled?: boolean;
       quietHoursEnabled: boolean;
+      quietHoursStart?: string;
+      quietHoursEnd?: string;
+      avatarStoragePath?: string | null;
+      notificationPermissionStatus?: MobileWorkspaceState['notificationPermissionStatus'];
     }) => {
       const currentSettings = stateRef.current.settings;
+      const start = input.quietHoursStart ?? currentSettings.quietHoursStart;
+      const end = input.quietHoursEnd ?? currentSettings.quietHoursEnd;
+      const aiEnabled = input.aiEnabled ?? currentSettings.aiEnabled;
+      const nowIso = new Date().toISOString();
       mutateWithRollback(
         (prev) => ({
           ...prev,
           signedIn: true,
           onboardingCompleted: true,
+          onboardingState: {
+            ...(prev.onboardingState ?? {
+              completedSteps: [],
+              skippedSteps: [],
+            }),
+            status: 'completed',
+            currentStep: 16,
+            updatedAt: nowIso,
+            completedAt: nowIso,
+          },
+          notificationPermissionStatus:
+            input.notificationPermissionStatus ?? prev.notificationPermissionStatus,
           profile: {
             ...prev.profile,
             displayName: input.displayName.trim() || prev.profile.displayName,
             timezone: input.timezone,
+            avatarStoragePath:
+              input.avatarStoragePath !== undefined
+                ? input.avatarStoragePath
+                : prev.profile.avatarStoragePath,
           },
           settings: {
             ...prev.settings,
             theme: input.theme,
+            aiEnabled,
             inAppNotificationsEnabled: input.inAppNotificationsEnabled,
             quietHoursEnabled: input.quietHoursEnabled,
+            quietHoursStart: start,
+            quietHoursEnd: end,
           },
         }),
         () =>
@@ -668,9 +874,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             timezone: input.timezone,
             theme: input.theme,
             inAppNotificationsEnabled: input.inAppNotificationsEnabled,
+            aiEnabled,
             quietHoursEnabled: input.quietHoursEnabled,
-            quietHoursStart: currentSettings.quietHoursStart,
-            quietHoursEnd: currentSettings.quietHoursEnd,
+            quietHoursStart: start,
+            quietHoursEnd: end,
+            avatarStoragePath: input.avatarStoragePath,
+            onboardingState: stateRef.current.onboardingState,
+            notificationPermissionStatus: input.notificationPermissionStatus,
           })
       );
       showToast('Welcome to LIFELOG.');
@@ -1851,12 +2061,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       authSignIn,
       authSignUp,
       authVerifyEmailOtp,
+      authCheckVerification,
       authResendVerification,
       authRequestPasswordReset,
       authUpdatePassword,
       refreshCloudWorkspace,
       deleteCloudAccount,
       signInLocal,
+      uploadOnboardingAvatar,
+      saveOnboardingProgress,
       completeOnboarding,
       signOutLocal,
       createEntry,
@@ -1912,12 +2125,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       authSignIn,
       authSignUp,
       authVerifyEmailOtp,
+      authCheckVerification,
       authResendVerification,
       authRequestPasswordReset,
       authUpdatePassword,
       refreshCloudWorkspace,
       deleteCloudAccount,
       signInLocal,
+      uploadOnboardingAvatar,
+      saveOnboardingProgress,
       completeOnboarding,
       signOutLocal,
       createEntry,

@@ -39,7 +39,12 @@ export const nullableQuietTimeSchema = z
 
 export const signUpSchema = z
   .object({
-    displayName: displayNameSchema,
+    displayName: z
+      .string()
+      .trim()
+      .max(120, 'Display name must be 120 characters or fewer.')
+      .optional()
+      .default(''),
     email: emailSchema,
     password: strongPasswordSchema,
     confirmPassword: z.string().min(1, 'Please confirm your password.'),
@@ -49,7 +54,7 @@ export const signUpSchema = z
     path: ['confirmPassword'],
   });
 
-export type SignUpInput = z.infer<typeof signUpSchema>;
+export type SignUpInput = z.input<typeof signUpSchema>;
 
 export const loginSchema = z.object({
   email: emailSchema,

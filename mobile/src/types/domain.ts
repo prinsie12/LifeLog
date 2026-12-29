@@ -144,14 +144,35 @@ export interface GoalItem {
   updatedAt: string;
 }
 
+export type MobileOnboardingStatus = 'not_started' | 'in_progress' | 'completed';
+
+export type MobileNotificationPermissionStatus =
+  | 'unknown'
+  | 'granted'
+  | 'denied'
+  | 'unsupported';
+
+export interface MobileOnboardingState {
+  status: MobileOnboardingStatus;
+  currentStep: number;
+  completedSteps: string[];
+  skippedSteps: string[];
+  updatedAt: string | null;
+  completedAt: string | null;
+}
+
 export interface MobileWorkspaceState {
   version: number;
   signedIn: boolean;
   onboardingCompleted: boolean;
+  onboardingState?: MobileOnboardingState;
+  notificationPermissionStatus?: MobileNotificationPermissionStatus;
   profile: {
     displayName: string;
     email: string;
     timezone: string;
+    avatarStoragePath?: string | null;
+    avatarPreviewUrl?: string | null;
   };
   settings: {
     theme: ThemePreference;
