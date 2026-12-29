@@ -71,6 +71,8 @@ export interface ReminderItem {
   deviceNotificationId?: string | null;
   alertSound?: PulseAlertSoundId;
   customSoundPath?: string | null;
+  alertRepeatCount?: number;
+  alertDurationSeconds?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -84,6 +86,8 @@ export interface ActivePixelAlert {
   scheduledAt: string;
   alertSound: PulseAlertSoundId;
   customSoundUrl?: string | null;
+  alertRepeatCount?: number;
+  alertDurationSeconds?: number;
   isPreview?: boolean;
 }
 
@@ -201,6 +205,8 @@ export interface MobileWorkspaceState {
     defaultAlertSound: PulseAlertSoundId;
     customSoundPath: string | null;
     customSoundUrl: string | null;
+    alertRepeatCount: number;
+    alertDurationSeconds: number;
     pixelAlertsEnabled: boolean;
     voiceTranslateDefault: boolean;
   };

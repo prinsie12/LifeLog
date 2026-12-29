@@ -24,6 +24,9 @@ import { SectionHeader } from '../components/SectionHeader';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { callMobileVoiceReminder, type MobileVoiceReminderResult } from '../lib/ai-client';
 import {
+  ALERT_DURATION_OPTIONS,
+  ALERT_REPEAT_OPTIONS,
+  formatAlertRepeatLabel,
   getPulseSoundLabel,
   playMobilePulseAlertSound,
   PULSE_ALERT_SOUNDS,
@@ -87,6 +90,7 @@ export function PulseScreen() {
     approveSuggestion,
     dismissSuggestion,
     updateSettings,
+    uploadCustomAlertSound,
   } = useWorkspace();
 
   const [pulseTab, setPulseTab] = React.useState<PulseTab>('active');
@@ -102,7 +106,62 @@ export function PulseScreen() {
   const [alertSound, setAlertSound] = React.useState<PulseAlertSoundId>(
     state.settings.defaultAlertSound
   );
+  const [alertRepeatCount, setAlertRepeatCount] = React.useState<number>(
+    state.settings.alertRepeatCount
+  );
+  const [alertDurationSeconds, setAlertDurationSeconds] = React.useState<number>(
+    state.settings.alertDurationSeconds
+  );
   const [soundPickerOpen, setSoundPickerOpen] = React.useState(false);
+  const [recordingCustomTone, setRecordingCustomTone] = React.useState(false);
+  const [savingCustomTone, setSavingCustomTone] = React.useState(false);
+  const customToneRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const customToneState = useAudioRecorderState(customToneRecorder, 200);
+  const customToneElapsed = Math.round((customToneState.durationMillis ?? 0) / 1000);
+
+  const handleToggleInlineCustomTone = async () => {
+    try {
+      if (customToneState.isRecording) {
+        await customToneRecorder.stop();
+        setRecordingCustomTone(false);
+        const uri = customToneRecorder.uri;
+        if (!uri) return;
+        setSavingCustomTone(true);
+        try {
+          await uploadCustomAlertSound(uri, 'audio/mp4', `reminder-tone-${Date.now()}.m4a`);
+          setAlertSound('custom');
+        } catch (err) {
+          Alert.alert(
+            'Could not save sound',
+            err instanceof Error ? err.message : 'Unable to save custom alert sound.'
+          );
+        } finally {
+          setSavingCustomTone(false);
+        }
+        return;
+      }
+
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Microphone needed', 'Allow microphone permission to record your alert sound.');
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await customToneRecorder.prepareToRecordAsync();
+      customToneRecorder.record();
+      setRecordingCustomTone(true);
+    } catch {
+      setRecordingCustomTone(false);
+      Alert.alert('Recording unavailable', 'Could not record a custom sound on this device.');
+    }
+  };
+
+  React.useEffect(() => {
+    if (customToneState.isRecording && customToneElapsed >= 30) {
+      void handleToggleInlineCustomTone();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customToneState.isRecording, customToneElapsed]);
 
   // Voice-to-Reminder state
   const voiceRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -235,6 +294,8 @@ export function PulseScreen() {
       customIntervalDays: recurrence === 'custom' ? customDays : undefined,
       entryId: linkedEntryId,
       alertSound,
+      alertRepeatCount,
+      alertDurationSeconds,
     });
     setTitle('');
     setDescription('');
@@ -242,6 +303,8 @@ export function PulseScreen() {
     setCustomDays(3);
     setLinkedEntryId(null);
     setAlertSound(state.settings.defaultAlertSound);
+    setAlertRepeatCount(state.settings.alertRepeatCount);
+    setAlertDurationSeconds(state.settings.alertDurationSeconds);
     setSoundPickerOpen(false);
     setVoiceResult(null);
     setVoiceError(null);
@@ -279,6 +342,8 @@ export function PulseScreen() {
               previewPixelAlert({
                 title: title.trim() || 'Test LIFE PULSE alert',
                 alertSound,
+                alertRepeatCount,
+                alertDurationSeconds,
               })
             }
             accessibilityLabel="Preview pixel alert"
@@ -610,8 +675,9 @@ export function PulseScreen() {
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink }}>
-                  {getPulseSoundLabel(alertSound)}
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: palette.ink }}>
+                  {getPulseSoundLabel(alertSound)} · {formatAlertRepeatLabel(alertRepeatCount)} ·{' '}
+                  {alertDurationSeconds}s
                 </Text>
                 <Ionicons
                   name={soundPickerOpen ? 'chevron-up' : 'chevron-down'}
@@ -622,38 +688,181 @@ export function PulseScreen() {
             </Pressable>
 
             {soundPickerOpen && (
-              <View style={styles.rowWrap}>
-                {PULSE_ALERT_SOUNDS.filter(
-                  (s) => s.id !== 'custom' || Boolean(state.settings.customSoundUrl)
-                ).map((sound) => {
-                  const active = alertSound === sound.id;
-                  return (
-                    <Pressable
-                      key={sound.id}
-                      onPress={() => {
-                        setAlertSound(sound.id);
-                        void playMobilePulseAlertSound(sound.id, state.settings.customSoundUrl);
-                      }}
-                      style={[
-                        styles.chip,
-                        {
-                          borderColor: active ? palette.accent : palette.line,
-                          backgroundColor: active ? palette.accent : palette.surfaceElevated,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11.5,
-                          fontWeight: '700',
-                          color: active ? palette.accentForeground : palette.inkSecondary,
+              <View
+                style={[
+                  styles.soundExpandedBox,
+                  { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+                ]}
+              >
+                <View style={styles.rowWrap}>
+                  {PULSE_ALERT_SOUNDS.map((sound) => {
+                    const active = alertSound === sound.id;
+                    const needsRecord = sound.id === 'custom' && !state.settings.customSoundUrl;
+                    return (
+                      <Pressable
+                        key={sound.id}
+                        onPress={() => {
+                          if (needsRecord) {
+                            void handleToggleInlineCustomTone();
+                            return;
+                          }
+                          setAlertSound(sound.id);
+                          void playMobilePulseAlertSound(sound.id, state.settings.customSoundUrl);
                         }}
+                        style={[
+                          styles.chip,
+                          {
+                            borderColor: active ? palette.accent : palette.line,
+                            backgroundColor: active ? palette.accent : palette.canvas,
+                          },
+                        ]}
                       >
-                        {sound.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: '700',
+                            color: active ? palette.accentForeground : palette.inkSecondary,
+                          }}
+                        >
+                          {sound.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {/* Inline Record Custom Alert Tone */}
+                <View style={styles.rowBetween}>
+                  <Pressable
+                    onPress={() => void handleToggleInlineCustomTone()}
+                    disabled={savingCustomTone}
+                    style={[
+                      styles.translateChip,
+                      {
+                        borderColor: recordingCustomTone ? palette.danger : palette.lineStrong,
+                        backgroundColor: recordingCustomTone ? palette.dangerBg : palette.canvas,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={recordingCustomTone ? 'stop' : 'mic-outline'}
+                      size={14}
+                      color={recordingCustomTone ? palette.danger : palette.ink}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '700',
+                        color: recordingCustomTone ? palette.danger : palette.ink,
+                      }}
+                    >
+                      {savingCustomTone
+                        ? 'Saving tone...'
+                        : recordingCustomTone
+                          ? `Stop (${formatDurationSeconds(customToneElapsed)} / 0:30)`
+                          : state.settings.customSoundUrl
+                            ? 'Re-record custom sound'
+                            : 'Record custom sound'}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() =>
+                      previewPixelAlert({
+                        title: title.trim() || 'Test LIFE PULSE alert',
+                        alertSound,
+                        alertRepeatCount,
+                        alertDurationSeconds,
+                      })
+                    }
+                    style={[
+                      styles.translateChip,
+                      { borderColor: palette.accent, backgroundColor: palette.accent },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '700',
+                        color: palette.accentForeground,
+                      }}
+                    >
+                      Test alert
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {/* Repeat Count */}
+                <View style={{ gap: 6 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: palette.inkMuted }}>
+                    REPEAT SOUND
+                  </Text>
+                  <View style={styles.rowWrap}>
+                    {ALERT_REPEAT_OPTIONS.map((opt) => {
+                      const active = alertRepeatCount === opt.value;
+                      return (
+                        <Pressable
+                          key={opt.value}
+                          onPress={() => setAlertRepeatCount(opt.value)}
+                          style={[
+                            styles.chip,
+                            {
+                              borderColor: active ? palette.accent : palette.line,
+                              backgroundColor: active ? palette.accent : palette.canvas,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: MONO_FONT,
+                              fontSize: 11.5,
+                              fontWeight: '700',
+                              color: active ? palette.accentForeground : palette.inkSecondary,
+                            }}
+                          >
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Max Duration */}
+                <View style={{ gap: 6 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: palette.inkMuted }}>
+                    MAX DURATION
+                  </Text>
+                  <View style={styles.rowWrap}>
+                    {ALERT_DURATION_OPTIONS.map((opt) => {
+                      const active = alertDurationSeconds === opt.value;
+                      return (
+                        <Pressable
+                          key={opt.value}
+                          onPress={() => setAlertDurationSeconds(opt.value)}
+                          style={[
+                            styles.chip,
+                            {
+                              borderColor: active ? palette.accent : palette.line,
+                              backgroundColor: active ? palette.accent : palette.canvas,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: MONO_FONT,
+                              fontSize: 11.5,
+                              fontWeight: '700',
+                              color: active ? palette.accentForeground : palette.inkSecondary,
+                            }}
+                          >
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
               </View>
             )}
           </View>
@@ -1182,6 +1391,12 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
+  },
+  soundExpandedBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
   },
   voiceCard: {
     borderWidth: 1,

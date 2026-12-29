@@ -4,9 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWorkspace } from '../context/WorkspaceContext';
 import {
+  formatAlertRepeatLabel,
   getPulseSoundLabel,
+  normalizeAlertDurationSeconds,
+  normalizeAlertRepeatCount,
   normalizePulseAlertSound,
-  playMobilePulseAlertSound,
+  startRepeatingMobilePulseAlertSound,
+  stopMobilePulseAlertSound,
 } from '../lib/alert-sounds';
 import { formatTime } from '../lib/dates';
 import { MONO_FONT } from '../theme/tokens';
@@ -122,6 +126,8 @@ export function PixelPulseAlert() {
   const slideAnim = React.useRef(new Animated.Value(-140)).current;
   const opacityAnim = React.useRef(new Animated.Value(0)).current;
   const [blinkOn, setBlinkOn] = React.useState(true);
+  const [isPlayingSound, setIsPlayingSound] = React.useState(false);
+  const [currentCycle, setCurrentCycle] = React.useState(0);
 
   React.useEffect(() => {
     if (!activePixelAlert) return;
@@ -147,14 +153,36 @@ export function PixelPulseAlert() {
     );
     const customUri =
       activePixelAlert.customSoundUrl ?? state.settings.customSoundUrl ?? null;
-    void playMobilePulseAlertSound(soundId, customUri);
+    const repeatCount = normalizeAlertRepeatCount(
+      activePixelAlert.alertRepeatCount ?? state.settings.alertRepeatCount
+    );
+    const maxDurationSeconds = normalizeAlertDurationSeconds(
+      activePixelAlert.alertDurationSeconds ?? state.settings.alertDurationSeconds
+    );
+
+    setIsPlayingSound(soundId !== 'silent');
+    setCurrentCycle(0);
+
+    const handle = startRepeatingMobilePulseAlertSound({
+      soundId,
+      customAudioUri: customUri,
+      repeatCount,
+      maxDurationSeconds,
+      onCycle: (cycle) => setCurrentCycle(cycle),
+      onFinish: () => setIsPlayingSound(false),
+    });
 
     const blinkTimer = setInterval(() => setBlinkOn((v) => !v), 500);
-    return () => clearInterval(blinkTimer);
+    return () => {
+      clearInterval(blinkTimer);
+      handle.stop();
+    };
   }, [
     activePixelAlert,
     opacityAnim,
     slideAnim,
+    state.settings.alertDurationSeconds,
+    state.settings.alertRepeatCount,
     state.settings.customSoundUrl,
     state.settings.defaultAlertSound,
   ]);
@@ -165,6 +193,18 @@ export function PixelPulseAlert() {
     activePixelAlert.alertSound ?? state.settings.defaultAlertSound
   );
   const soundLabel = getPulseSoundLabel(soundId);
+  const repeatCount = normalizeAlertRepeatCount(
+    activePixelAlert.alertRepeatCount ?? state.settings.alertRepeatCount
+  );
+  const durationSec = normalizeAlertDurationSeconds(
+    activePixelAlert.alertDurationSeconds ?? state.settings.alertDurationSeconds
+  );
+  const playbackSummary =
+    soundId === 'silent'
+      ? 'SILENT'
+      : isPlayingSound && currentCycle > 0
+        ? `${soundLabel.toUpperCase()} · ${repeatCount === 0 ? `LOOP ${currentCycle}` : `${currentCycle}/${repeatCount}`} · ${durationSec}S`
+        : `${soundLabel.toUpperCase()} · ${formatAlertRepeatLabel(repeatCount).toUpperCase()} · ${durationSec}S`;
 
   const handleDone = () => {
     if (activePixelAlert.reminderId && !activePixelAlert.isPreview) {
@@ -226,10 +266,23 @@ export function PixelPulseAlert() {
             </Text>
           </View>
           <View style={styles.statusRight}>
-            <Text style={[styles.metaMono, { color: palette.inkMuted }]}>
-              {formatTime(activePixelAlert.scheduledAt)} · {soundLabel.toUpperCase()}
+            <Text style={[styles.metaMono, { color: palette.inkMuted }]} numberOfLines={1}>
+              {formatTime(activePixelAlert.scheduledAt)} · {playbackSummary}
             </Text>
           </View>
+          {isPlayingSound && (
+            <Pressable
+              onPress={() => {
+                stopMobilePulseAlertSound();
+                setIsPlayingSound(false);
+              }}
+              hitSlop={8}
+              accessibilityLabel="Mute alert sound"
+              style={[styles.muteBtn, { borderColor: palette.lineStrong }]}
+            >
+              <Ionicons name="volume-mute-outline" size={13} color={palette.ink} />
+            </Pressable>
+          )}
         </View>
 
         {/* Pixel Matrix + Reminder Body */}
@@ -335,6 +388,14 @@ const styles = StyleSheet.create({
   },
   statusRight: {
     flexShrink: 1,
+  },
+  muteBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   metaMono: {
     fontFamily: MONO_FONT,

@@ -1,5 +1,9 @@
 import { callMobileDecideSuggestion } from './ai-client';
-import { normalizePulseAlertSound } from './alert-sounds';
+import {
+  normalizeAlertDurationSeconds,
+  normalizeAlertRepeatCount,
+  normalizePulseAlertSound,
+} from './alert-sounds';
 import { mobileSupabase } from './supabase';
 import type {
   ContextualSuggestionItem,
@@ -294,6 +298,12 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
     deviceNotificationId: (row.device_notification_id as string | null) ?? null,
     alertSound: normalizePulseAlertSound(row.alert_sound as string | null),
     customSoundPath: (row.custom_sound_path as string | null) ?? null,
+    alertRepeatCount: normalizeAlertRepeatCount(
+      typeof row.alert_repeat_count === 'number' ? row.alert_repeat_count : 1
+    ),
+    alertDurationSeconds: normalizeAlertDurationSeconds(
+      typeof row.alert_duration_seconds === 'number' ? row.alert_duration_seconds : 15
+    ),
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
   }));
@@ -480,6 +490,12 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
       ),
       customSoundPath,
       customSoundUrl,
+      alertRepeatCount: normalizeAlertRepeatCount(
+        typeof rawPulse?.alertRepeatCount === 'number' ? rawPulse.alertRepeatCount : 2
+      ),
+      alertDurationSeconds: normalizeAlertDurationSeconds(
+        typeof rawPulse?.alertDurationSeconds === 'number' ? rawPulse.alertDurationSeconds : 15
+      ),
       pixelAlertsEnabled: rawPulse?.pixelAlertsEnabled !== false,
       voiceTranslateDefault: Boolean(rawPulse?.voiceTranslateDefault),
     },
@@ -663,6 +679,8 @@ export async function cloudUpdateSettings(
     pulse: {
       defaultAlertSound: next.defaultAlertSound,
       customSoundPath: next.customSoundPath,
+      alertRepeatCount: normalizeAlertRepeatCount(next.alertRepeatCount),
+      alertDurationSeconds: normalizeAlertDurationSeconds(next.alertDurationSeconds),
       pixelAlertsEnabled: next.pixelAlertsEnabled,
       voiceTranslateDefault: next.voiceTranslateDefault,
     },
@@ -961,6 +979,8 @@ export async function cloudCreateReminder(
     device_notification_id: reminder.deviceNotificationId ?? null,
     alert_sound: reminder.alertSound ?? 'default',
     custom_sound_path: reminder.customSoundPath ?? null,
+    alert_repeat_count: normalizeAlertRepeatCount(reminder.alertRepeatCount),
+    alert_duration_seconds: normalizeAlertDurationSeconds(reminder.alertDurationSeconds),
   });
   if (error) throw error;
 

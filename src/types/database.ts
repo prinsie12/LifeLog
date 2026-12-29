@@ -794,6 +794,8 @@ export type Database = {
       reminders: {
         Row: {
           active_occurrence_at: string | null
+          alert_duration_seconds: number
+          alert_repeat_count: number
           alert_sound: string
           attempt_count: number
           claim_expires_at: string | null
@@ -826,6 +828,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active_occurrence_at?: string | null
+          alert_duration_seconds?: number
+          alert_repeat_count?: number
           alert_sound?: string
           attempt_count?: number
           claim_expires_at?: string | null
@@ -857,6 +861,8 @@ export type Database = {
         }
         Update: {
           active_occurrence_at?: string | null
+          alert_duration_seconds?: number
+          alert_repeat_count?: number
           alert_sound?: string
           attempt_count?: number
           claim_expires_at?: string | null

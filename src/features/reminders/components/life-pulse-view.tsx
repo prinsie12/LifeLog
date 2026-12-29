@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '@/components/providers/workspace-provider';
 import {
+  ALERT_DURATION_OPTIONS,
+  ALERT_REPEAT_OPTIONS,
   playWebPulseAlertSound,
   PULSE_ALERT_SOUNDS,
   type PulseAlertSoundId,
@@ -121,6 +123,12 @@ export function LifePulseView() {
   const [linkedEntryId, setLinkedEntryId] = React.useState<string>('');
   const [alertSound, setAlertSound] = React.useState<PulseAlertSoundId>(
     state.settings.defaultAlertSound ?? 'pixel_ping'
+  );
+  const [alertRepeatCount, setAlertRepeatCount] = React.useState<number>(
+    state.settings.alertRepeatCount ?? 2
+  );
+  const [alertDurationSeconds, setAlertDurationSeconds] = React.useState<number>(
+    state.settings.alertDurationSeconds ?? 15
   );
   const [formError, setFormError] = React.useState<string | null>(null);
 
@@ -312,6 +320,8 @@ export function LifePulseView() {
       customIntervalDays: recurrence === 'custom' ? customIntervalDays : undefined,
       entryId: linkedEntryId || null,
       alertSound,
+      alertRepeatCount,
+      alertDurationSeconds,
     });
 
     setTitle('');
@@ -319,6 +329,8 @@ export function LifePulseView() {
     setRecurrence('none');
     setLinkedEntryId('');
     setAlertSound(state.settings.defaultAlertSound ?? 'pixel_ping');
+    setAlertRepeatCount(state.settings.alertRepeatCount ?? 2);
+    setAlertDurationSeconds(state.settings.alertDurationSeconds ?? 15);
     setVoiceTranscript(null);
     setVoiceError(null);
     setShowCreateForm(false);
@@ -352,6 +364,8 @@ export function LifePulseView() {
               previewPixelAlert({
                 title: title.trim() || 'Test LIFE PULSE alert',
                 alertSound,
+                alertRepeatCount,
+                alertDurationSeconds,
               })
             }
           >
@@ -509,19 +523,40 @@ export function LifePulseView() {
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="rem-sound">Alert sound</Label>
-              <div className="flex items-center gap-2">
+              <Label htmlFor="rem-sound">Alert sound, repeat &amp; duration</Label>
+              <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
                 <Select
                   id="rem-sound"
                   value={alertSound}
                   onChange={(e) => setAlertSound(e.target.value as PulseAlertSoundId)}
-                  className="flex-1"
                 >
                   {PULSE_ALERT_SOUNDS.filter(
                     (s) => s.id !== 'custom' || Boolean(state.settings.customSoundUrl)
                   ).map((sound) => (
                     <option key={sound.id} value={sound.id}>
-                      {sound.label} — {sound.description}
+                      {sound.label}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Alert repeat count"
+                  value={String(alertRepeatCount)}
+                  onChange={(e) => setAlertRepeatCount(Number.parseInt(e.target.value, 10))}
+                >
+                  {ALERT_REPEAT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      Repeat: {opt.label}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Max alert duration"
+                  value={String(alertDurationSeconds)}
+                  onChange={(e) => setAlertDurationSeconds(Number.parseInt(e.target.value, 10))}
+                >
+                  {ALERT_DURATION_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      Max: {opt.label}
                     </option>
                   ))}
                 </Select>

@@ -9,7 +9,10 @@ import {
 } from '@/lib/dates/timeline-dates';
 import { isValidTimeZone } from '@/lib/dates/timezone';
 import {
+  normalizeAlertDurationSeconds,
+  normalizeAlertRepeatCount,
   normalizePulseAlertSound,
+  stopWebPulseAlertSound,
   type PulseAlertSoundId,
 } from '@/lib/pulse/alert-sounds';
 import { evaluateQuietHoursInTimeZone } from '@/lib/pulse/engine';
@@ -100,6 +103,8 @@ interface CreateReminderPayload {
   entryId?: string | null;
   source?: 'user' | 'ai_approved';
   alertSound?: PulseAlertSoundId;
+  alertRepeatCount?: number;
+  alertDurationSeconds?: number;
 }
 
 interface ToastMessage {
@@ -116,6 +121,8 @@ interface UpdateReminderPayload {
   customIntervalDays?: number;
   entryId?: string | null;
   alertSound?: PulseAlertSoundId;
+  alertRepeatCount?: number;
+  alertDurationSeconds?: number;
 }
 
 interface WorkspaceContextValue {
@@ -158,12 +165,20 @@ interface WorkspaceContextValue {
   createReminder: (payload: CreateReminderPayload) => ReminderItem;
   updateReminder: (id: string, patch: UpdateReminderPayload) => void;
   activePixelAlert: ActivePixelAlert | null;
-  previewPixelAlert: (opts?: { title?: string; body?: string; alertSound?: PulseAlertSoundId }) => void;
+  previewPixelAlert: (opts?: {
+    title?: string;
+    body?: string;
+    alertSound?: PulseAlertSoundId;
+    alertRepeatCount?: number;
+    alertDurationSeconds?: number;
+  }) => void;
   dismissPixelAlert: () => void;
   savePulsePreferences: (patch: {
     defaultAlertSound?: PulseAlertSoundId;
     customSoundPath?: string | null;
     customSoundUrl?: string | null;
+    alertRepeatCount?: number;
+    alertDurationSeconds?: number;
     pixelAlertsEnabled?: boolean;
     voiceTranslateDefault?: boolean;
   }) => Promise<void>;
@@ -1081,6 +1096,12 @@ export function WorkspaceProvider({
       const chosenSound = normalizePulseAlertSound(
         payload.alertSound ?? settings.defaultAlertSound
       );
+      const chosenRepeat = normalizeAlertRepeatCount(
+        payload.alertRepeatCount ?? settings.alertRepeatCount
+      );
+      const chosenDuration = normalizeAlertDurationSeconds(
+        payload.alertDurationSeconds ?? settings.alertDurationSeconds
+      );
       const reminder: ReminderItem = {
         id: makeUuid(),
         entryId: payload.entryId ?? null,
@@ -1095,6 +1116,8 @@ export function WorkspaceProvider({
         nextExecutionAt: payload.scheduledAt,
         alertSound: chosenSound,
         customSoundPath: chosenSound === 'custom' ? (settings.customSoundPath ?? null) : null,
+        alertRepeatCount: chosenRepeat,
+        alertDurationSeconds: chosenDuration,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -1153,6 +1176,14 @@ export function WorkspaceProvider({
                   recurrenceRule: nextRule,
                   entryId: patch.entryId !== undefined ? patch.entryId : rem.entryId,
                   alertSound: patch.alertSound ?? rem.alertSound,
+                  alertRepeatCount:
+                    patch.alertRepeatCount !== undefined
+                      ? normalizeAlertRepeatCount(patch.alertRepeatCount)
+                      : rem.alertRepeatCount,
+                  alertDurationSeconds:
+                    patch.alertDurationSeconds !== undefined
+                      ? normalizeAlertDurationSeconds(patch.alertDurationSeconds)
+                      : rem.alertDurationSeconds,
                   updatedAt: nowIso,
                 }
               : rem
@@ -1170,6 +1201,14 @@ export function WorkspaceProvider({
             recurrence_rule: patch.recurrence !== undefined ? nextRule : undefined,
             entry_id: patch.entryId,
             alert_sound: patch.alertSound,
+            alert_repeat_count:
+              patch.alertRepeatCount !== undefined
+                ? normalizeAlertRepeatCount(patch.alertRepeatCount)
+                : undefined,
+            alert_duration_seconds:
+              patch.alertDurationSeconds !== undefined
+                ? normalizeAlertDurationSeconds(patch.alertDurationSeconds)
+                : undefined,
           })
       );
       pushToast('Reminder updated.');
@@ -1685,11 +1724,18 @@ export function WorkspaceProvider({
   );
 
   const dismissPixelAlert = React.useCallback(() => {
+    stopWebPulseAlertSound();
     setActivePixelAlert(null);
   }, []);
 
   const previewPixelAlert = React.useCallback(
-    (opts?: { title?: string; body?: string; alertSound?: PulseAlertSoundId }) => {
+    (opts?: {
+      title?: string;
+      body?: string;
+      alertSound?: PulseAlertSoundId;
+      alertRepeatCount?: number;
+      alertDurationSeconds?: number;
+    }) => {
       const settings = stateRef.current.settings;
       const chosenSound = normalizePulseAlertSound(
         opts?.alertSound ?? settings.defaultAlertSound
@@ -1705,6 +1751,12 @@ export function WorkspaceProvider({
         scheduledAt: new Date().toISOString(),
         alertSound: chosenSound,
         customSoundUrl: settings.customSoundUrl ?? null,
+        alertRepeatCount: normalizeAlertRepeatCount(
+          opts?.alertRepeatCount ?? settings.alertRepeatCount
+        ),
+        alertDurationSeconds: normalizeAlertDurationSeconds(
+          opts?.alertDurationSeconds ?? settings.alertDurationSeconds
+        ),
         isPreview: true,
       });
     },
@@ -1716,6 +1768,8 @@ export function WorkspaceProvider({
       defaultAlertSound?: PulseAlertSoundId;
       customSoundPath?: string | null;
       customSoundUrl?: string | null;
+      alertRepeatCount?: number;
+      alertDurationSeconds?: number;
       pixelAlertsEnabled?: boolean;
       voiceTranslateDefault?: boolean;
     }) => {
@@ -1833,6 +1887,12 @@ export function WorkspaceProvider({
           scheduledAt: notif.createdAt,
           alertSound: soundId,
           customSoundUrl: current.settings.customSoundUrl ?? null,
+          alertRepeatCount: normalizeAlertRepeatCount(
+            rem?.alertRepeatCount ?? current.settings.alertRepeatCount
+          ),
+          alertDurationSeconds: normalizeAlertDurationSeconds(
+            rem?.alertDurationSeconds ?? current.settings.alertDurationSeconds
+          ),
         });
         return;
       }
@@ -1861,6 +1921,12 @@ export function WorkspaceProvider({
             scheduledAt: dueIso,
             alertSound: soundId,
             customSoundUrl: current.settings.customSoundUrl ?? null,
+            alertRepeatCount: normalizeAlertRepeatCount(
+              rem.alertRepeatCount ?? current.settings.alertRepeatCount
+            ),
+            alertDurationSeconds: normalizeAlertDurationSeconds(
+              rem.alertDurationSeconds ?? current.settings.alertDurationSeconds
+            ),
           });
           return;
         }

@@ -3,6 +3,8 @@
 import {
   ALLOWED_CUSTOM_SOUND_MIME_TYPES,
   MAX_CUSTOM_SOUND_BYTES,
+  normalizeAlertDurationSeconds,
+  normalizeAlertRepeatCount,
   normalizePulseAlertSound,
   type PulseAlertSoundId,
 } from '@/lib/pulse/alert-sounds';
@@ -289,6 +291,8 @@ export async function fetchSupabaseWorkspaceData(
     nextExecutionAt: row.next_execution_at,
     alertSound: normalizePulseAlertSound(row.alert_sound),
     customSoundPath: row.custom_sound_path ?? null,
+    alertRepeatCount: normalizeAlertRepeatCount(row.alert_repeat_count),
+    alertDurationSeconds: normalizeAlertDurationSeconds(row.alert_duration_seconds),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -433,6 +437,12 @@ export async function fetchSupabaseWorkspaceData(
         ),
         customSoundPath,
         customSoundUrl,
+        alertRepeatCount: normalizeAlertRepeatCount(
+          typeof rawPulse?.alertRepeatCount === 'number' ? rawPulse.alertRepeatCount : 2
+        ),
+        alertDurationSeconds: normalizeAlertDurationSeconds(
+          typeof rawPulse?.alertDurationSeconds === 'number' ? rawPulse.alertDurationSeconds : 15
+        ),
         pixelAlertsEnabled: rawPulse?.pixelAlertsEnabled !== false,
         voiceTranslateDefault: Boolean(rawPulse?.voiceTranslateDefault),
       }
@@ -730,6 +740,8 @@ export async function persistCreateReminder(
     next_execution_at: reminder.nextExecutionAt,
     alert_sound: reminder.alertSound ?? 'default',
     custom_sound_path: reminder.customSoundPath ?? null,
+    alert_repeat_count: normalizeAlertRepeatCount(reminder.alertRepeatCount),
+    alert_duration_seconds: normalizeAlertDurationSeconds(reminder.alertDurationSeconds),
   });
   if (error) throw error;
 
@@ -777,6 +789,8 @@ export async function persistUpdateReminder(
 export async function persistPulsePreferences(patch: {
   defaultAlertSound?: PulseAlertSoundId;
   customSoundPath?: string | null;
+  alertRepeatCount?: number;
+  alertDurationSeconds?: number;
   pixelAlertsEnabled?: boolean;
   voiceTranslateDefault?: boolean;
 }): Promise<void> {
@@ -811,6 +825,12 @@ export async function persistPulsePreferences(patch: {
         ? { defaultAlertSound: patch.defaultAlertSound }
         : {}),
       ...(patch.customSoundPath !== undefined ? { customSoundPath: patch.customSoundPath } : {}),
+      ...(patch.alertRepeatCount !== undefined
+        ? { alertRepeatCount: normalizeAlertRepeatCount(patch.alertRepeatCount) }
+        : {}),
+      ...(patch.alertDurationSeconds !== undefined
+        ? { alertDurationSeconds: normalizeAlertDurationSeconds(patch.alertDurationSeconds) }
+        : {}),
       ...(patch.pixelAlertsEnabled !== undefined
         ? { pixelAlertsEnabled: patch.pixelAlertsEnabled }
         : {}),

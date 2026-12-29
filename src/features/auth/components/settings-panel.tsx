@@ -8,9 +8,11 @@ import {
   Download,
   Globe,
   Lock,
+  Mic,
   Monitor,
   Moon,
   Shield,
+  Square,
   Sun,
   Trash2,
   Upload,
@@ -53,6 +55,8 @@ import {
   type BrowserPushState,
 } from '@/lib/notifications/web-push-client';
 import {
+  ALERT_DURATION_OPTIONS,
+  ALERT_REPEAT_OPTIONS,
   playWebPulseAlertSound,
   PULSE_ALERT_SOUNDS,
   type PulseAlertSoundId,
@@ -95,8 +99,98 @@ export function SettingsPanel({
     uploadCustomPulseSound,
   } = useWorkspace();
   const [soundUploadBusy, setSoundUploadBusy] = React.useState(false);
+  const [soundRecording, setSoundRecording] = React.useState(false);
+  const [soundRecSec, setSoundRecSec] = React.useState(0);
   const [soundError, setSoundError] = React.useState<string | null>(null);
   const customSoundInputRef = React.useRef<HTMLInputElement>(null);
+  const soundMediaRef = React.useRef<MediaRecorder | null>(null);
+  const soundChunksRef = React.useRef<Blob[]>([]);
+  const soundTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (soundTimerRef.current) window.clearInterval(soundTimerRef.current);
+      if (soundMediaRef.current && soundMediaRef.current.state !== 'inactive') {
+        soundMediaRef.current.stop();
+      }
+    };
+  }, []);
+
+  const handleToggleRecordCustomSound = async () => {
+    setSoundError(null);
+    if (soundRecording) {
+      if (soundTimerRef.current) {
+        window.clearInterval(soundTimerRef.current);
+        soundTimerRef.current = null;
+      }
+      soundMediaRef.current?.stop();
+      setSoundRecording(false);
+      return;
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setSoundError('Microphone recording is not supported in this browser. Use Upload instead.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : MediaRecorder.isTypeSupported('audio/mp4')
+          ? 'audio/mp4'
+          : '';
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      soundChunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) soundChunksRef.current.push(e.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = (recorder.mimeType || 'audio/webm').split(';')[0] || 'audio/webm';
+        const ext = type.includes('mp4') ? 'm4a' : 'webm';
+        const file = new File(soundChunksRef.current, `custom-alert-${Date.now()}.${ext}`, {
+          type,
+        });
+        if (file.size < 64) {
+          setSoundError('Recorded clip was too short. Try again.');
+          return;
+        }
+        setSoundUploadBusy(true);
+        try {
+          await uploadCustomPulseSound(file);
+        } catch (err) {
+          setSoundError(err instanceof Error ? err.message : 'Unable to save recorded alert clip.');
+        } finally {
+          setSoundUploadBusy(false);
+        }
+      };
+
+      soundMediaRef.current = recorder;
+      recorder.start();
+      setSoundRecSec(0);
+      setSoundRecording(true);
+      soundTimerRef.current = window.setInterval(() => {
+        setSoundRecSec((s) => {
+          if (s + 1 >= 30) {
+            if (soundTimerRef.current) window.clearInterval(soundTimerRef.current);
+            recorder.stop();
+            setSoundRecording(false);
+          }
+          return s + 1;
+        });
+      }, 1000);
+    } catch {
+      setSoundError('Microphone permission was denied.');
+    }
+  };
 
   const handleUploadCustomSound = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -530,6 +624,62 @@ export function SettingsPanel({
               </button>
             );
           })}
+          {/* Repeat Count & Max Alert Duration */}
+          <div className="grid gap-4 border-t border-line pt-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                Repeat count
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {ALERT_REPEAT_OPTIONS.map((opt) => {
+                  const active = (workspaceState.settings.alertRepeatCount ?? 2) === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => void savePulsePreferences({ alertRepeatCount: opt.value })}
+                      className={cn(
+                        'rounded-md border px-2.5 py-1 font-mono text-xs font-semibold transition-colors cursor-pointer',
+                        active
+                          ? 'border-ink bg-accent text-accent-foreground'
+                          : 'border-line bg-canvas text-ink-secondary hover:text-ink'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                Max alert duration
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {ALERT_DURATION_OPTIONS.map((opt) => {
+                  const active = (workspaceState.settings.alertDurationSeconds ?? 15) === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        void savePulsePreferences({ alertDurationSeconds: opt.value })
+                      }
+                      className={cn(
+                        'rounded-md border px-2.5 py-1 font-mono text-xs font-semibold transition-colors cursor-pointer',
+                        active
+                          ? 'border-ink bg-accent text-accent-foreground'
+                          : 'border-line bg-canvas text-ink-secondary hover:text-ink'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -716,6 +866,8 @@ export function SettingsPanel({
                 onClick={() =>
                   previewPixelAlert({
                     alertSound: workspaceState.settings.defaultAlertSound ?? 'pixel_ping',
+                    alertRepeatCount: workspaceState.settings.alertRepeatCount ?? 2,
+                    alertDurationSeconds: workspaceState.settings.alertDurationSeconds ?? 15,
                   })
                 }
               >
@@ -784,16 +936,47 @@ export function SettingsPanel({
                   </button>
 
                   {sound.id === 'custom' ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={soundUploadBusy}
-                      onClick={() => customSoundInputRef.current?.click()}
-                    >
-                      <Upload className="size-3.5" aria-hidden="true" />
-                      {soundUploadBusy ? 'Saving...' : 'Upload'}
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      {workspaceState.settings.customSoundUrl && !soundRecording && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void playWebPulseAlertSound(
+                              'custom',
+                              workspaceState.settings.customSoundUrl
+                            )
+                          }
+                          aria-label="Preview custom alert sound"
+                          className="inline-flex size-7 items-center justify-center rounded-md border border-line bg-surface text-ink-secondary hover:text-ink cursor-pointer"
+                        >
+                          <Volume2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                      <Button
+                        type="button"
+                        variant={soundRecording ? 'destructive' : 'outline'}
+                        size="sm"
+                        disabled={soundUploadBusy}
+                        onClick={() => void handleToggleRecordCustomSound()}
+                      >
+                        {soundRecording ? (
+                          <Square className="size-3" aria-hidden="true" />
+                        ) : (
+                          <Mic className="size-3.5" aria-hidden="true" />
+                        )}
+                        {soundRecording ? `${soundRecSec}s` : 'Record'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={soundUploadBusy || soundRecording}
+                        onClick={() => customSoundInputRef.current?.click()}
+                        aria-label="Upload custom audio file"
+                      >
+                        <Upload className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
                   ) : (
                     sound.id !== 'silent' && (
                       <button
@@ -814,6 +997,62 @@ export function SettingsPanel({
                 </div>
               );
             })}
+          </div>
+          {/* Repeat Count & Max Alert Duration */}
+          <div className="grid gap-4 border-t border-line pt-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                Repeat count
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {ALERT_REPEAT_OPTIONS.map((opt) => {
+                  const active = (workspaceState.settings.alertRepeatCount ?? 2) === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => void savePulsePreferences({ alertRepeatCount: opt.value })}
+                      className={cn(
+                        'rounded-md border px-2.5 py-1 font-mono text-xs font-semibold transition-colors cursor-pointer',
+                        active
+                          ? 'border-ink bg-accent text-accent-foreground'
+                          : 'border-line bg-canvas text-ink-secondary hover:text-ink'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                Max alert duration
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {ALERT_DURATION_OPTIONS.map((opt) => {
+                  const active = (workspaceState.settings.alertDurationSeconds ?? 15) === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        void savePulsePreferences({ alertDurationSeconds: opt.value })
+                      }
+                      className={cn(
+                        'rounded-md border px-2.5 py-1 font-mono text-xs font-semibold transition-colors cursor-pointer',
+                        active
+                          ? 'border-ink bg-accent text-accent-foreground'
+                          : 'border-line bg-canvas text-ink-secondary hover:text-ink'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1067,6 +1306,62 @@ export function SettingsPanel({
                 </div>
               </form>
             )}
+          </div>
+          {/* Repeat Count & Max Alert Duration */}
+          <div className="grid gap-4 border-t border-line pt-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                Repeat count
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {ALERT_REPEAT_OPTIONS.map((opt) => {
+                  const active = (workspaceState.settings.alertRepeatCount ?? 2) === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => void savePulsePreferences({ alertRepeatCount: opt.value })}
+                      className={cn(
+                        'rounded-md border px-2.5 py-1 font-mono text-xs font-semibold transition-colors cursor-pointer',
+                        active
+                          ? 'border-ink bg-accent text-accent-foreground'
+                          : 'border-line bg-canvas text-ink-secondary hover:text-ink'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                Max alert duration
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {ALERT_DURATION_OPTIONS.map((opt) => {
+                  const active = (workspaceState.settings.alertDurationSeconds ?? 15) === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        void savePulsePreferences({ alertDurationSeconds: opt.value })
+                      }
+                      className={cn(
+                        'rounded-md border px-2.5 py-1 font-mono text-xs font-semibold transition-colors cursor-pointer',
+                        active
+                          ? 'border-ink bg-accent text-accent-foreground'
+                          : 'border-line bg-canvas text-ink-secondary hover:text-ink'
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       </section>

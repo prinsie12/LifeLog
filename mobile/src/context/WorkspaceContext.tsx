@@ -31,7 +31,10 @@ import {
   subscribeMobileWorkspaceRealtime,
 } from '../lib/cloud-sync';
 import {
+  normalizeAlertDurationSeconds,
+  normalizeAlertRepeatCount,
   normalizePulseAlertSound,
+  stopMobilePulseAlertSound,
   type PulseAlertSoundId,
 } from '../lib/alert-sounds';
 import {
@@ -194,6 +197,8 @@ interface WorkspaceContextValue {
     customIntervalDays?: number;
     entryId?: string | null;
     alertSound?: PulseAlertSoundId;
+    alertRepeatCount?: number;
+    alertDurationSeconds?: number;
   }) => void;
   updateReminder: (
     id: string,
@@ -205,10 +210,18 @@ interface WorkspaceContextValue {
       customIntervalDays?: number;
       entryId?: string | null;
       alertSound?: PulseAlertSoundId;
+      alertRepeatCount?: number;
+      alertDurationSeconds?: number;
     }
   ) => void;
   activePixelAlert: ActivePixelAlert | null;
-  previewPixelAlert: (opts?: { title?: string; body?: string; alertSound?: PulseAlertSoundId }) => void;
+  previewPixelAlert: (opts?: {
+    title?: string;
+    body?: string;
+    alertSound?: PulseAlertSoundId;
+    alertRepeatCount?: number;
+    alertDurationSeconds?: number;
+  }) => void;
   dismissPixelAlert: () => void;
   uploadCustomAlertSound: (
     uri: string,
@@ -286,11 +299,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const dismissPixelAlert = React.useCallback(() => {
+    stopMobilePulseAlertSound();
     setActivePixelAlert(null);
   }, []);
 
   const previewPixelAlert = React.useCallback(
-    (opts?: { title?: string; body?: string; alertSound?: PulseAlertSoundId }) => {
+    (opts?: {
+      title?: string;
+      body?: string;
+      alertSound?: PulseAlertSoundId;
+      alertRepeatCount?: number;
+      alertDurationSeconds?: number;
+    }) => {
       const settings = stateRef.current.settings;
       const chosenSound = normalizePulseAlertSound(
         opts?.alertSound ?? settings.defaultAlertSound
@@ -306,6 +326,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         scheduledAt: new Date().toISOString(),
         alertSound: chosenSound,
         customSoundUrl: settings.customSoundUrl,
+        alertRepeatCount: normalizeAlertRepeatCount(
+          opts?.alertRepeatCount ?? settings.alertRepeatCount
+        ),
+        alertDurationSeconds: normalizeAlertDurationSeconds(
+          opts?.alertDurationSeconds ?? settings.alertDurationSeconds
+        ),
         isPreview: true,
       });
     },
@@ -380,6 +406,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           scheduledAt: notif.createdAt,
           alertSound: soundId,
           customSoundUrl: current.settings.customSoundUrl,
+          alertRepeatCount: normalizeAlertRepeatCount(
+            rem?.alertRepeatCount ?? current.settings.alertRepeatCount
+          ),
+          alertDurationSeconds: normalizeAlertDurationSeconds(
+            rem?.alertDurationSeconds ?? current.settings.alertDurationSeconds
+          ),
         });
         return;
       }
@@ -409,6 +441,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             scheduledAt: dueIso,
             alertSound: soundId,
             customSoundUrl: current.settings.customSoundUrl,
+            alertRepeatCount: normalizeAlertRepeatCount(
+              rem.alertRepeatCount ?? current.settings.alertRepeatCount
+            ),
+            alertDurationSeconds: normalizeAlertDurationSeconds(
+              rem.alertDurationSeconds ?? current.settings.alertDurationSeconds
+            ),
           });
           return;
         }
@@ -1460,6 +1498,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         customIntervalDays?: number;
         entryId?: string | null;
         alertSound?: PulseAlertSoundId;
+        alertRepeatCount?: number;
+        alertDurationSeconds?: number;
       }
     ) => {
       const target = stateRef.current.reminders.find((r) => r.id === id);
@@ -1501,6 +1541,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
                   recurrenceRule: nextRule,
                   entryId: patch.entryId !== undefined ? patch.entryId : r.entryId,
                   alertSound: patch.alertSound ?? r.alertSound,
+                  alertRepeatCount:
+                    patch.alertRepeatCount !== undefined
+                      ? normalizeAlertRepeatCount(patch.alertRepeatCount)
+                      : r.alertRepeatCount,
+                  alertDurationSeconds:
+                    patch.alertDurationSeconds !== undefined
+                      ? normalizeAlertDurationSeconds(patch.alertDurationSeconds)
+                      : r.alertDurationSeconds,
                   deviceNotificationId: null,
                   updatedAt: nowIso,
                 }
@@ -1519,6 +1567,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             recurrence_rule: patch.recurrence !== undefined ? nextRule : undefined,
             entry_id: patch.entryId,
             alert_sound: patch.alertSound,
+            alert_repeat_count:
+              patch.alertRepeatCount !== undefined
+                ? normalizeAlertRepeatCount(patch.alertRepeatCount)
+                : undefined,
+            alert_duration_seconds:
+              patch.alertDurationSeconds !== undefined
+                ? normalizeAlertDurationSeconds(patch.alertDurationSeconds)
+                : undefined,
             device_notification_id: null,
           })
       );
@@ -1556,12 +1612,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       customIntervalDays?: number;
       entryId?: string | null;
       alertSound?: PulseAlertSoundId;
+      alertRepeatCount?: number;
+      alertDurationSeconds?: number;
     }) => {
       const nowIso = new Date().toISOString();
       const id = makeUuid();
       const settings = stateRef.current.settings;
       const chosenSound = normalizePulseAlertSound(
         input.alertSound ?? settings.defaultAlertSound
+      );
+      const chosenRepeat = normalizeAlertRepeatCount(
+        input.alertRepeatCount ?? settings.alertRepeatCount
+      );
+      const chosenDuration = normalizeAlertDurationSeconds(
+        input.alertDurationSeconds ?? settings.alertDurationSeconds
       );
       const { scheduledDate, deferred } = adjustForQuietHours(
         new Date(input.scheduledAt),
@@ -1586,6 +1650,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         deviceNotificationId: null,
         alertSound: chosenSound,
         customSoundPath: chosenSound === 'custom' ? settings.customSoundPath : null,
+        alertRepeatCount: chosenRepeat,
+        alertDurationSeconds: chosenDuration,
         createdAt: nowIso,
         updatedAt: nowIso,
       };

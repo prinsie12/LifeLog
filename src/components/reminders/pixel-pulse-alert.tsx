@@ -1,14 +1,18 @@
 'use client';
 
 import * as React from 'react';
-import { Check, Volume2, X } from 'lucide-react';
+import { Check, Volume2, VolumeX, X } from 'lucide-react';
 import { useWorkspace } from '@/components/providers/workspace-provider';
 import { Button } from '@/components/ui/button';
 import { formatTimeInTimeZone } from '@/lib/dates/timeline-dates';
 import {
+  formatAlertRepeatLabel,
   getPulseSoundLabel,
+  normalizeAlertDurationSeconds,
+  normalizeAlertRepeatCount,
   normalizePulseAlertSound,
-  playWebPulseAlertSound,
+  startRepeatingWebPulseAlertSound,
+  stopWebPulseAlertSound,
 } from '@/lib/pulse/alert-sounds';
 
 /**
@@ -117,6 +121,8 @@ export function PixelPulseAlert() {
   } = useWorkspace();
 
   const [blinkOn, setBlinkOn] = React.useState(true);
+  const [isPlayingSound, setIsPlayingSound] = React.useState(false);
+  const [currentCycle, setCurrentCycle] = React.useState(0);
 
   React.useEffect(() => {
     if (!activePixelAlert) return;
@@ -125,12 +131,34 @@ export function PixelPulseAlert() {
       activePixelAlert.alertSound ?? state.settings.defaultAlertSound
     );
     const customUrl = activePixelAlert.customSoundUrl ?? state.settings.customSoundUrl ?? null;
-    void playWebPulseAlertSound(soundId, customUrl);
+    const repeatCount = normalizeAlertRepeatCount(
+      activePixelAlert.alertRepeatCount ?? state.settings.alertRepeatCount
+    );
+    const maxDurationSeconds = normalizeAlertDurationSeconds(
+      activePixelAlert.alertDurationSeconds ?? state.settings.alertDurationSeconds
+    );
+
+    const handle = startRepeatingWebPulseAlertSound({
+      soundId,
+      customAudioUrl: customUrl,
+      repeatCount,
+      maxDurationSeconds,
+      onCycle: (cycle) => {
+        setIsPlayingSound(true);
+        setCurrentCycle(cycle);
+      },
+      onFinish: () => setIsPlayingSound(false),
+    });
 
     const blink = window.setInterval(() => setBlinkOn((v) => !v), 500);
-    return () => window.clearInterval(blink);
+    return () => {
+      window.clearInterval(blink);
+      handle.stop();
+    };
   }, [
     activePixelAlert,
+    state.settings.alertDurationSeconds,
+    state.settings.alertRepeatCount,
     state.settings.customSoundUrl,
     state.settings.defaultAlertSound,
   ]);
@@ -141,6 +169,18 @@ export function PixelPulseAlert() {
     activePixelAlert.alertSound ?? state.settings.defaultAlertSound
   );
   const soundLabel = getPulseSoundLabel(soundId);
+  const repeatCount = normalizeAlertRepeatCount(
+    activePixelAlert.alertRepeatCount ?? state.settings.alertRepeatCount
+  );
+  const durationSec = normalizeAlertDurationSeconds(
+    activePixelAlert.alertDurationSeconds ?? state.settings.alertDurationSeconds
+  );
+  const repeatMeta =
+    soundId === 'silent'
+      ? 'Silent'
+      : isPlayingSound && currentCycle > 0
+        ? `${soundLabel} · ${repeatCount === 0 ? `Loop #${currentCycle}` : `${currentCycle}/${repeatCount}`} · ${durationSec}s`
+        : `${soundLabel} · ${formatAlertRepeatLabel(repeatCount)} · ${durationSec}s`;
 
   const handleDone = () => {
     if (activePixelAlert.reminderId && !activePixelAlert.isPreview) {
@@ -215,9 +255,25 @@ export function PixelPulseAlert() {
           {activePixelAlert.body && (
             <p className="text-xs text-ink-secondary line-clamp-2">{activePixelAlert.body}</p>
           )}
-          <div className="flex items-center gap-1.5 pt-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-            <Volume2 className="size-3" aria-hidden="true" />
-            <span>{soundLabel}</span>
+          <div className="flex items-center justify-between gap-2 pt-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <Volume2 className="size-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{repeatMeta}</span>
+            </span>
+            {isPlayingSound && (
+              <button
+                type="button"
+                onClick={() => {
+                  stopWebPulseAlertSound();
+                  setIsPlayingSound(false);
+                }}
+                aria-label="Stop alert sound"
+                className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-[10px] font-medium text-ink hover:bg-surface-muted cursor-pointer"
+              >
+                <VolumeX className="size-3" aria-hidden="true" />
+                Stop
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -46,6 +46,8 @@ export function createInitialMobileState(): MobileWorkspaceState {
       defaultAlertSound: 'pixel_ping',
       customSoundPath: null,
       customSoundUrl: null,
+      alertRepeatCount: 2,
+      alertDurationSeconds: 15,
       pixelAlertsEnabled: true,
       voiceTranslateDefault: false,
     },

@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ALERT_DURATION_OPTIONS,
+  ALERT_REPEAT_OPTIONS,
   ALLOWED_CUSTOM_SOUND_MIME_TYPES,
+  formatAlertRepeatLabel,
   getPulseSoundLabel,
   MAX_CUSTOM_SOUND_BYTES,
+  normalizeAlertDurationSeconds,
+  normalizeAlertRepeatCount,
   normalizePulseAlertSound,
   PULSE_ALERT_SOUNDS,
 } from '@/lib/pulse/alert-sounds';
@@ -81,6 +86,16 @@ describe('LIFE PULSE 2.0 — Alert Sounds & Voice-to-Reminder', () => {
     expect(ALLOWED_CUSTOM_SOUND_MIME_TYPES.has('audio/wav')).toBe(true);
     expect(ALLOWED_CUSTOM_SOUND_MIME_TYPES.has('application/javascript')).toBe(false);
     expect(MAX_CUSTOM_SOUND_BYTES).toBe(1_500_000);
+    expect(ALERT_REPEAT_OPTIONS.map((o) => o.value)).toEqual([1, 2, 3, 5, 0]);
+    expect(ALERT_DURATION_OPTIONS.map((o) => o.value)).toEqual([5, 10, 15, 30, 60]);
+    expect(normalizeAlertRepeatCount(0)).toBe(0);
+    expect(normalizeAlertRepeatCount(99)).toBe(10);
+    expect(normalizeAlertRepeatCount(-3)).toBe(1);
+    expect(formatAlertRepeatLabel(0)).toBe('Loop');
+    expect(formatAlertRepeatLabel(3)).toBe('3×');
+    expect(normalizeAlertDurationSeconds(1)).toBe(3);
+    expect(normalizeAlertDurationSeconds(120)).toBe(60);
+    expect(normalizeAlertDurationSeconds(15)).toBe(15);
   });
 
   it('validates Voice-to-Reminder request payloads strictly', () => {
