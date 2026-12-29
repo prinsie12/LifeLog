@@ -51,6 +51,7 @@ function EntryDetailDrawerContent({
   onClose: () => void;
 }) {
   const {
+    mode,
     state,
     openEntryDetail,
     updateEntry,
@@ -62,6 +63,71 @@ function EntryDetailDrawerContent({
     addAttachmentToEntry,
     createReminder,
   } = useWorkspace();
+
+  const [serverRelated, setServerRelated] = React.useState<
+    Array<{
+      entryId: string;
+      title: string;
+      type: string;
+      startAt: string;
+      explanation: string;
+      signals: string[];
+    }>
+  >([]);
+  const [dismissedRelatedIds, setDismissedRelatedIds] = React.useState<string[]>([]);
+  const [loadingRelated, setLoadingRelated] = React.useState(() => mode === 'supabase');
+
+  React.useEffect(() => {
+    if (mode !== 'supabase') return;
+    let active = true;
+    fetch(`/api/ai/related-memories?entryId=${encodeURIComponent(entry.id)}&limit=5`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          payload: {
+            related?: Array<{
+              entryId: string;
+              title: string;
+              type: string;
+              startAt: string;
+              explanation: string;
+              signals: string[];
+            }>;
+          } | null
+        ) => {
+          if (!active || !payload?.related) return;
+          setServerRelated(payload.related);
+        }
+      )
+      .catch(() => {
+        if (active) setServerRelated([]);
+      })
+      .finally(() => {
+        if (active) setLoadingRelated(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [entry.id, mode]);
+
+  const handleDismissRelated = async (targetEntryId: string) => {
+    setDismissedRelatedIds((prev) => [...prev, targetEntryId]);
+    setServerRelated((prev) => prev.filter((item) => item.entryId !== targetEntryId));
+    if (mode === 'supabase') {
+      try {
+        await fetch('/api/ai/related-memories/dismiss', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sourceEntryId: entry.id,
+            targetEntryId,
+          }),
+        });
+      } catch {
+        // Keep dismissed in current view gracefully
+      }
+    }
+  };
 
   const [isEditing, setIsEditing] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
@@ -97,14 +163,28 @@ function EntryDetailDrawerContent({
 
   const linkedReminders = state.reminders.filter((rem) => rem.entryId === entry.id);
 
-  const relatedEntries = state.entries
+  const localRelatedFallback = state.entries
     .filter((other) => {
-      if (other.id === entry.id || other.archivedAt) return false;
+      if (other.id === entry.id || other.archivedAt || dismissedRelatedIds.includes(other.id)) {
+        return false;
+      }
       const sharesTag = other.tags.some((t) => entry.tags.includes(t));
       const sharesCollection = Boolean(entry.collection && other.collection === entry.collection);
       return sharesTag || sharesCollection;
     })
-    .slice(0, 4);
+    .slice(0, 4)
+    .map((other) => ({
+      entryId: other.id,
+      title: other.title,
+      type: other.type,
+      startAt: other.startAt,
+      explanation: 'Shares tags or collection with this record.',
+      signals: ['shared_tags'],
+    }));
+
+  const relatedEntries = (
+    mode === 'supabase' && serverRelated.length > 0 ? serverRelated : localRelatedFallback
+  ).filter((item) => !dismissedRelatedIds.includes(item.entryId));
 
   const handleSaveEdit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -486,28 +566,54 @@ function EntryDetailDrawerContent({
                 )}
               </section>
 
-              {relatedEntries.length > 0 && (
+              {(relatedEntries.length > 0 || loadingRelated) && (
                 <section className="space-y-2.5">
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    <Link2 className="size-3.5" aria-hidden="true" />
-                    Related Entries
-                  </h3>
+                  <div className="flex items-center justify-between">
+                    <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                      <Link2 className="size-3.5" aria-hidden="true" />
+                      Related Memories
+                    </h3>
+                    {loadingRelated && (
+                      <span className="font-mono text-[10px] uppercase text-ink-muted">
+                        Discovering…
+                      </span>
+                    )}
+                  </div>
                   <ul className="space-y-2">
-                    {relatedEntries.map((rel) => (
-                      <li key={rel.id}>
-                        <button
-                          type="button"
-                          onClick={() => openEntryDetail(rel.id)}
-                          className="w-full rounded-md border border-line bg-surface px-3 py-2 text-left hover:border-line-strong transition-colors cursor-pointer"
+                    {relatedEntries.map((rel) => {
+                      const relTypeLabel =
+                        rel.type in ENTRY_TYPE_META
+                          ? ENTRY_TYPE_META[rel.type as TimelineEntryType].label
+                          : rel.type;
+                      return (
+                        <li
+                          key={rel.entryId}
+                          className="flex items-start justify-between gap-2 rounded-md border border-line bg-surface px-3 py-2.5 hover:border-line-strong transition-colors"
                         >
-                          <p className="text-xs font-medium text-ink">{rel.title}</p>
-                          <p className="font-mono text-[11px] text-ink-muted">
-                            {formatShortDateInTimeZone(rel.startAt, state.profile.timezone)} ·{' '}
-                            {ENTRY_TYPE_META[rel.type].label}
-                          </p>
-                        </button>
-                      </li>
-                    ))}
+                          <button
+                            type="button"
+                            onClick={() => openEntryDetail(rel.entryId)}
+                            className="min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <p className="text-xs font-medium text-ink">{rel.title}</p>
+                            <p className="font-mono text-[11px] text-ink-muted">
+                              {formatShortDateInTimeZone(rel.startAt, state.profile.timezone)} ·{' '}
+                              {relTypeLabel}
+                            </p>
+                            <p className="mt-1 text-[11px] text-ink-secondary">{rel.explanation}</p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDismissRelated(rel.entryId)}
+                            aria-label={`Dismiss related memory ${rel.title}`}
+                            title="Dismiss suggestion"
+                            className="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
+                          >
+                            <X className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               )}

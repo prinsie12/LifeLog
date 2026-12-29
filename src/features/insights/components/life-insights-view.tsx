@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { AiIntelligencePanel } from '@/features/insights/components/ai-intelligence-panel';
 import {
   computeLifeInsights,
   type InsightsWindow,
@@ -502,6 +503,9 @@ export function LifeInsightsView() {
           </>
         )}
       </section>
+
+      {/* Stage N3 Grounded Personal Intelligence Panel */}
+      <AiIntelligencePanel />
     </div>
   );
 }

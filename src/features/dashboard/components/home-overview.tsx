@@ -14,6 +14,7 @@ import {
   Layers,
   Plus,
 } from 'lucide-react';
+import { OneLineCaptureBar } from '@/components/capture/one-line-capture-bar';
 import { useWorkspace } from '@/components/providers/workspace-provider';
 import { RescheduleDialog } from '@/components/timeline/reschedule-dialog';
 import { TimelineEntryCard } from '@/components/timeline/timeline-entry-card';
@@ -127,6 +128,9 @@ export function HomeOverview() {
           </Button>
         </div>
       </header>
+
+      {/* Zero-style One-Line Intelligent Capture Bar */}
+      <OneLineCaptureBar />
 
       {/* Clean Empty-State Welcome Banner for Brand New Workspaces */}
       {isBrandNewWorkspace && (

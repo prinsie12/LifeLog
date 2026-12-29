@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassSurface } from '../components/GlassSurface';
+import { OneLineCaptureBar } from '../components/OneLineCaptureBar';
 import { RescheduleModal } from '../components/RescheduleModal';
 import { TimelineCard } from '../components/TimelineCard';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -181,6 +182,9 @@ export function TimelineScreen() {
           </GlassSurface>
         </Pressable>
       </View>
+
+      {/* Zero-style One-Line Capture Bar */}
+      <OneLineCaptureBar />
 
       {/* Monochrome Granularity Switcher */}
       <GlassSurface palette={palette} radius={10} contentStyle={styles.segment}>

@@ -12,6 +12,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useWorkspace } from '../context/WorkspaceContext';
+import {
+  callMobileDismissRelatedMemory,
+  callMobileRelatedMemories,
+  type MobileRelatedMemoryItem,
+} from '../lib/ai-client';
 import { formatShortDate, formatTime } from '../lib/dates';
 import { triggerLightHaptic } from '../lib/haptics';
 import { DateTimeField } from './DateTimeField';
@@ -38,6 +43,7 @@ const EDIT_STATUSES: Array<{ value: Exclude<TimelineEntryStatus, 'archived'>; la
 
 export function EntryDetailModal() {
   const {
+    cloudEnabled,
     state,
     palette,
     selectedEntryId,
@@ -61,6 +67,8 @@ export function EntryDetailModal() {
   const [editTagsText, setEditTagsText] = React.useState('');
   const [editCollection, setEditCollection] = React.useState('');
   const [rescheduleOpen, setRescheduleOpen] = React.useState(false);
+  const [serverRelated, setServerRelated] = React.useState<MobileRelatedMemoryItem[]>([]);
+  const [dismissedRelatedIds, setDismissedRelatedIds] = React.useState<string[]>([]);
 
   React.useEffect(() => {
     if (!entry) return;
@@ -73,20 +81,55 @@ export function EntryDetailModal() {
     setEditTagsText(entry.tags.join(', '));
     setEditCollection(entry.collection ?? '');
     setRescheduleOpen(false);
-  }, [entry]);
+    setDismissedRelatedIds([]);
+    setServerRelated([]);
+
+    if (cloudEnabled && state.signedIn) {
+      let active = true;
+      void callMobileRelatedMemories(entry.id, 5).then((res) => {
+        if (active && res.ok && res.data?.related) {
+          setServerRelated(res.data.related);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+  }, [entry, cloudEnabled, state.signedIn]);
 
   if (!entry) return null;
 
   const meta = TYPE_META[entry.type];
-  const related = state.entries
+  const localFallbackRelated: MobileRelatedMemoryItem[] = state.entries
     .filter(
       (other) =>
         other.id !== entry.id &&
         !other.archivedAt &&
+        !dismissedRelatedIds.includes(other.id) &&
         (other.tags.some((t) => entry.tags.includes(t)) ||
           (entry.collection && other.collection === entry.collection))
     )
-    .slice(0, 4);
+    .slice(0, 4)
+    .map((other) => ({
+      entryId: other.id,
+      title: other.title,
+      type: other.type,
+      startAt: other.startAt,
+      explanation: 'Shares tags or collection.',
+      signals: ['shared_tags'],
+    }));
+
+  const related = (
+    serverRelated.length > 0 ? serverRelated : localFallbackRelated
+  ).filter((item) => !dismissedRelatedIds.includes(item.entryId));
+
+  const handleDismissRelated = async (targetEntryId: string) => {
+    setDismissedRelatedIds((prev) => [...prev, targetEntryId]);
+    setServerRelated((prev) => prev.filter((r) => r.entryId !== targetEntryId));
+    if (cloudEnabled && state.signedIn) {
+      await callMobileDismissRelatedMemory(entry.id, targetEntryId);
+    }
+  };
 
   const linkedReminders = state.reminders.filter((r) => r.entryId === entry.id);
 
@@ -510,24 +553,46 @@ export function EntryDetailModal() {
               {related.length > 0 && (
                 <View style={styles.section}>
                   <Text style={[styles.sectionTitle, { color: palette.inkMuted }]}>
-                    RELATED ENTRIES
+                    RELATED MEMORIES
                   </Text>
                   {related.map((rel) => (
-                    <Pressable
-                      key={rel.id}
-                      onPress={() => openEntryDetail(rel.id)}
+                    <View
+                      key={rel.entryId}
                       style={[
                         styles.relatedCard,
-                        { backgroundColor: palette.surface, borderColor: palette.line },
+                        {
+                          backgroundColor: palette.surface,
+                          borderColor: palette.line,
+                          flexDirection: 'row',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                        },
                       ]}
                     >
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: palette.ink }}>
-                        {rel.title}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: palette.inkMuted, marginTop: 2 }}>
-                        {formatShortDate(rel.startAt)} · {TYPE_META[rel.type].label}
-                      </Text>
-                    </Pressable>
+                      <Pressable
+                        onPress={() => openEntryDetail(rel.entryId)}
+                        style={{ flex: 1 }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: '600', color: palette.ink }}>
+                          {rel.title}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: palette.inkMuted, marginTop: 2 }}>
+                          {formatShortDate(rel.startAt)} ·{' '}
+                          {rel.type in TYPE_META
+                            ? TYPE_META[rel.type as TimelineEntryType].label
+                            : rel.type}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: palette.inkSecondary, marginTop: 3 }}>
+                          {rel.explanation}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => void handleDismissRelated(rel.entryId)}
+                        hitSlop={8}
+                      >
+                        <Ionicons name="close" size={16} color={palette.inkMuted} />
+                      </Pressable>
+                    </View>
                   ))}
                 </View>
               )}

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,13 +13,25 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { callMobileReflectionAssist } from '../lib/ai-client';
+import { getDateKey } from '../lib/dates';
+import { MONO_FONT } from '../theme/tokens';
 
 export function DailyReflectionModal() {
-  const { palette, reflectionOpen, closeReflection, saveDailyReflection } = useWorkspace();
+  const { cloudEnabled, state, palette, reflectionOpen, closeReflection, saveDailyReflection } =
+    useWorkspace();
   const [highlight, setHighlight] = React.useState('');
   const [gratitude, setGratitude] = React.useState('');
   const [tomorrowFocus, setTomorrowFocus] = React.useState('');
   const [mood, setMood] = React.useState<number | null>(null);
+
+  const [assistLoading, setAssistLoading] = React.useState(false);
+  const [assistError, setAssistError] = React.useState<string | null>(null);
+  const [assistData, setAssistData] = React.useState<{
+    summary: string;
+    themes: string[];
+    suggestedQuestions: string[];
+  } | null>(null);
 
   React.useEffect(() => {
     if (!reflectionOpen) return;
@@ -26,7 +39,26 @@ export function DailyReflectionModal() {
     setGratitude('');
     setTomorrowFocus('');
     setMood(null);
+    setAssistError(null);
+    setAssistData(null);
   }, [reflectionOpen]);
+
+  const handleRequestAssist = async () => {
+    setAssistLoading(true);
+    setAssistError(null);
+    const res = await callMobileReflectionAssist({
+      date: getDateKey(new Date()),
+      draftHighlight: highlight || undefined,
+      draftGratitude: gratitude || undefined,
+      draftNotes: tomorrowFocus || undefined,
+    });
+    setAssistLoading(false);
+    if (!res.ok || !res.data) {
+      setAssistError(res.error ?? 'Reflection assistant unavailable.');
+      return;
+    }
+    setAssistData(res.data);
+  };
 
   const handleSave = () => {
     if (!highlight.trim() && !gratitude.trim() && !tomorrowFocus.trim()) return;
@@ -48,6 +80,60 @@ export function DailyReflectionModal() {
         </View>
 
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          {cloudEnabled && state.signedIn && (
+            <View
+              style={[
+                styles.assistBox,
+                { borderColor: palette.line, backgroundColor: palette.surface },
+              ]}
+            >
+              <View style={styles.assistHeader}>
+                <Text style={[styles.assistEyebrow, { color: palette.inkMuted }]}>
+                  AI REFLECTION ASSIST
+                </Text>
+                <Pressable
+                  onPress={() => void handleRequestAssist()}
+                  disabled={!state.settings.aiEnabled || assistLoading}
+                  style={[styles.assistBtn, { borderColor: palette.line }]}
+                >
+                  {assistLoading ? (
+                    <ActivityIndicator size="small" color={palette.ink} />
+                  ) : (
+                    <Text style={[styles.assistBtnText, { color: palette.ink }]}>
+                      {state.settings.aiEnabled ? 'SUGGEST' : 'AI OFF'}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
+
+              {assistError && (
+                <Text style={{ fontSize: 11.5, color: palette.inkSecondary }}>{assistError}</Text>
+              )}
+
+              {assistData && (
+                <View style={{ gap: 6 }}>
+                  <Text style={{ fontSize: 12, lineHeight: 17, color: palette.inkSecondary }}>
+                    {assistData.summary}
+                  </Text>
+                  {assistData.suggestedQuestions.map((q) => (
+                    <Pressable
+                      key={q}
+                      onPress={() =>
+                        setHighlight((prev) => (prev.trim() ? `${prev}\n${q} ` : `${q} `))
+                      }
+                      style={[
+                        styles.promptChip,
+                        { borderColor: palette.line, backgroundColor: palette.canvas },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 11.5, color: palette.ink }}>{q}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
+
           <View style={styles.field}>
             <Text style={[styles.label, { color: palette.ink }]}>What stood out today?</Text>
             <TextInput
@@ -162,6 +248,16 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 16, fontWeight: '700' },
   body: { padding: 18, gap: 16 },
+  assistBox: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  assistHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  assistEyebrow: { fontFamily: MONO_FONT, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  assistBtn: { borderWidth: 1, borderRadius: 7, paddingHorizontal: 10, paddingVertical: 5 },
+  assistBtnText: { fontFamily: MONO_FONT, fontSize: 10, fontWeight: '700' },
+  promptChip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
   field: { gap: 6 },
   label: { fontSize: 13, fontWeight: '600' },
   textarea: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14, minHeight: 74 },

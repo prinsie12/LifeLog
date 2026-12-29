@@ -19,7 +19,7 @@ describe('GET /api/health', () => {
     expect(payload.status).toBe('ok');
     expect(payload.service).toBe('lifelog');
     expect(payload.version).toBe('0.1.0');
-    expect(payload.stage).toBe('N2');
+    expect(payload.stage).toBe('N3');
     expect(Date.parse(payload.timestamp)).not.toBeNaN();
 
     for (const value of Object.values(payload.integrations)) {

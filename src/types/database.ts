@@ -14,14 +14,116 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_embeddings: {
+        Row: {
+          content_hash: string
+          created_at: string
+          embedding: string | null
+          embedding_dimensions: number
+          embedding_model: string
+          id: string
+          last_error: string | null
+          retry_count: number
+          status: string
+          timeline_entry_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_hash: string
+          created_at?: string
+          embedding?: string | null
+          embedding_dimensions?: number
+          embedding_model: string
+          id?: string
+          last_error?: string | null
+          retry_count?: number
+          status?: string
+          timeline_entry_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content_hash?: string
+          created_at?: string
+          embedding?: string | null
+          embedding_dimensions?: number
+          embedding_model?: string
+          id?: string
+          last_error?: string | null
+          retry_count?: number
+          status?: string
+          timeline_entry_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_embeddings_timeline_entry_id_fkey"
+            columns: ["timeline_entry_id"]
+            isOneToOne: true
+            referencedRelation: "timeline_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_related_dismissals: {
+        Row: {
+          created_at: string
+          id: string
+          source_entry_id: string
+          target_entry_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          source_entry_id: string
+          target_entry_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          source_entry_id?: string
+          target_entry_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_related_dismissals_source_entry_id_fkey"
+            columns: ["source_entry_id"]
+            isOneToOne: false
+            referencedRelation: "timeline_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_related_dismissals_target_entry_id_fkey"
+            columns: ["target_entry_id"]
+            isOneToOne: false
+            referencedRelation: "timeline_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_suggestions: {
         Row: {
+          action_type: string
+          applied_at: string | null
+          applied_result: Json | null
           approved_at: string | null
           created_at: string
           dismissed_at: string | null
+          execution_error: string | null
+          execution_status: string
+          expires_at: string | null
           id: string
+          proposed_payload: NonNullable<Json>
           rationale: string
           source_entry_ids: string[]
+          source_references: NonNullable<Json>
           status: string
           suggested_at: string
           suggestion_type: string
@@ -31,12 +133,20 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          action_type?: string
+          applied_at?: string | null
+          applied_result?: Json | null
           approved_at?: string | null
           created_at?: string
           dismissed_at?: string | null
+          execution_error?: string | null
+          execution_status?: string
+          expires_at?: string | null
           id?: string
+          proposed_payload?: NonNullable<Json>
           rationale?: string
           source_entry_ids?: string[]
+          source_references?: NonNullable<Json>
           status?: string
           suggested_at: string
           suggestion_type?: string
@@ -45,17 +155,114 @@ export type Database = {
           user_id: string
         }
         Update: {
+          action_type?: string
+          applied_at?: string | null
+          applied_result?: Json | null
           approved_at?: string | null
           created_at?: string
           dismissed_at?: string | null
+          execution_error?: string | null
+          execution_status?: string
+          expires_at?: string | null
           id?: string
+          proposed_payload?: NonNullable<Json>
           rationale?: string
           source_entry_ids?: string[]
+          source_references?: NonNullable<Json>
           status?: string
           suggested_at?: string
           suggestion_type?: string
           title?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ai_summary_cache: {
+        Row: {
+          created_at: string
+          id: string
+          model: string
+          payload: NonNullable<Json>
+          period_end: string
+          period_start: string
+          period_type: string
+          source_fingerprint: string
+          timezone: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          model: string
+          payload: NonNullable<Json>
+          period_end: string
+          period_start: string
+          period_type: string
+          source_fingerprint: string
+          timezone: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          model?: string
+          payload?: NonNullable<Json>
+          period_end?: string
+          period_start?: string
+          period_type?: string
+          source_fingerprint?: string
+          timezone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ai_usage_logs: {
+        Row: {
+          completion_tokens: number
+          created_at: string
+          error_code: string | null
+          id: string
+          latency_ms: number
+          model: string
+          operation: string
+          prompt_tokens: number
+          provider: string
+          status: string
+          total_tokens: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completion_tokens?: number
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          latency_ms?: number
+          model: string
+          operation: string
+          prompt_tokens?: number
+          provider: string
+          status: string
+          total_tokens?: number
+          user_id: string
+        }
+        Update: {
+          completion_tokens?: number
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          latency_ms?: number
+          model?: string
+          operation?: string
+          prompt_tokens?: number
+          provider?: string
+          status?: string
+          total_tokens?: number
           user_id?: string
         }
         Relationships: []
@@ -798,6 +1005,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_ai_suggestion_for_execution: {
+        Args: { p_suggestion_id: string }
+        Returns: {
+          action_type: string
+          execution_status: string
+          id: string
+          proposed_payload: Json
+          rationale: string
+          source_entry_ids: string[]
+          source_references: Json
+          suggested_at: string
+          suggestion_type: string
+          title: string
+          user_id: string
+        }[]
+      }
       claim_due_reminders: {
         Args: {
           p_batch_size?: number
@@ -893,6 +1116,24 @@ export type Database = {
           next_attempt_at: string
         }[]
       }
+      hybrid_search_memories: {
+        Args: {
+          p_end_at?: string | null
+          p_exclude_entry_id?: string | null
+          p_include_archived?: boolean
+          p_limit?: number
+          p_query?: string
+          p_query_embedding?: string | null
+          p_start_at?: string | null
+          p_tags?: string[] | null
+        }
+        Returns: {
+          entry_id: string
+          fts_rank: number
+          hybrid_score: number
+          semantic_similarity: number
+        }[]
+      }
       record_push_delivery_result: {
         Args: {
           p_attempt_count?: number
@@ -917,7 +1158,7 @@ export type Database = {
           p_reflection_id: string
           p_responses: Json
           p_start_at: string
-          p_tags?: string[]
+          p_tags?: string[] | null
           p_timezone: string
           p_title: string
         }

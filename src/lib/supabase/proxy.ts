@@ -79,7 +79,14 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
 
-  if (!claims && isProtectedApiRoute(pathname)) {
+  const hasBearerAuthHeader = /^Bearer\s+\S+/i.test(
+    request.headers.get('authorization')?.trim() ?? ''
+  );
+  const allowsBearerApiPassThrough =
+    hasBearerAuthHeader &&
+    (pathname === '/api/ai' || pathname.startsWith('/api/ai/'));
+
+  if (!claims && isProtectedApiRoute(pathname) && !allowsBearerApiPassThrough) {
     return NextResponse.json(
       { error: 'Authentication required.', code: 'UNAUTHORIZED' },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }

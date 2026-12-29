@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassSurface } from '../components/GlassSurface';
+import { OneLineCaptureBar } from '../components/OneLineCaptureBar';
 import { RescheduleModal } from '../components/RescheduleModal';
 import { SectionHeader } from '../components/SectionHeader';
 import { TimelineCard } from '../components/TimelineCard';
@@ -80,6 +81,9 @@ export function HomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      {/* Zero-style One-Line Capture Bar */}
+      <OneLineCaptureBar />
+
       {/* 01 — Daily Overview Monochrome Hero */}
       <GlassSurface palette={palette} radius={14} strong contentStyle={styles.heroPad}>
           <View style={styles.heroTopRow}>

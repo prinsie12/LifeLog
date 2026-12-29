@@ -1,11 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { BookOpen, Loader2, X } from 'lucide-react';
 import { useWorkspace } from '@/components/providers/workspace-provider';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { getDateKeyInTimeZone } from '@/lib/dates/timeline-dates';
 import { cn } from '@/lib/utilities/cn';
 
 const MOOD_LEVELS = [
@@ -16,17 +17,30 @@ const MOOD_LEVELS = [
   { score: 5, label: 'Energized' },
 ] as const;
 
+interface ReflectionAssistPayload {
+  summary: string;
+  themes: string[];
+  progressRecognized: string[];
+  recordedChallenges: string[];
+  suggestedQuestions: string[];
+  goalConnections: Array<{ goalTitle: string; connectionNote: string }>;
+}
+
 function DailyReflectionModalContent({
   onClose,
 }: {
   onClose: () => void;
 }) {
-  const { saveDailyReflection } = useWorkspace();
+  const { mode, state, saveDailyReflection } = useWorkspace();
   const [highlight, setHighlight] = React.useState('');
   const [gratitude, setGratitude] = React.useState('');
   const [tomorrowFocus, setTomorrowFocus] = React.useState('');
   const [moodScore, setMoodScore] = React.useState<number | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+
+  const [assistLoading, setAssistLoading] = React.useState(false);
+  const [assistError, setAssistError] = React.useState<string | null>(null);
+  const [assistData, setAssistData] = React.useState<ReflectionAssistPayload | null>(null);
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -35,6 +49,34 @@ function DailyReflectionModalContent({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  const handleRequestAssist = async () => {
+    setAssistLoading(true);
+    setAssistError(null);
+    try {
+      const todayYmd = getDateKeyInTimeZone(new Date(), state.profile.timezone);
+      const response = await fetch('/api/ai/reflection-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: todayYmd,
+          draftHighlight: highlight || undefined,
+          draftGratitude: gratitude || undefined,
+          draftNotes: tomorrowFocus || undefined,
+        }),
+      });
+      const payload = (await response.json()) as ReflectionAssistPayload & { error?: string };
+      if (!response.ok) {
+        setAssistError(payload.error ?? 'Could not load reflection assistance.');
+        return;
+      }
+      setAssistData(payload);
+    } catch {
+      setAssistError('Network error while contacting reflection assistant.');
+    } finally {
+      setAssistLoading(false);
+    }
+  };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -64,7 +106,7 @@ function DailyReflectionModalContent({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg rounded-t-xl sm:rounded-xl border border-line-strong bg-surface-elevated overflow-hidden">
+      <div className="w-full max-w-lg max-h-[92vh] flex flex-col rounded-t-xl sm:rounded-xl border border-line-strong bg-surface-elevated overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div className="flex items-center gap-2">
             <BookOpen className="size-4 text-accent" aria-hidden="true" />
@@ -82,8 +124,62 @@ function DailyReflectionModalContent({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-4">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto space-y-4 px-5 py-4">
           {error && <Alert variant="error">{error}</Alert>}
+
+          {mode === 'supabase' && (
+            <div className="rounded-lg border border-line bg-surface p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+                  AI Reflection Assist (Optional)
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!state.settings.aiEnabled || assistLoading}
+                  onClick={() => void handleRequestAssist()}
+                >
+                  {assistLoading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
+                  {state.settings.aiEnabled ? 'Suggest from today' : 'AI disabled in Settings'}
+                </Button>
+              </div>
+
+              {assistError && <p className="text-xs text-ink-secondary">{assistError}</p>}
+
+              {assistData && (
+                <div className="space-y-2 border-t border-line pt-2.5 text-xs">
+                  <p className="text-ink-secondary leading-relaxed">{assistData.summary}</p>
+                  {assistData.themes.length > 0 && (
+                    <p className="font-mono text-[11px] text-ink-muted">
+                      Themes: {assistData.themes.join(' · ')}
+                    </p>
+                  )}
+                  {assistData.suggestedQuestions.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                        Suggested questions (click to append)
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {assistData.suggestedQuestions.map((q) => (
+                          <button
+                            key={q}
+                            type="button"
+                            onClick={() =>
+                              setHighlight((prev) => (prev.trim() ? `${prev}\n${q} ` : `${q} `))
+                            }
+                            className="rounded border border-line bg-canvas px-2 py-1 text-left text-[11px] text-ink hover:border-line-strong cursor-pointer"
+                          >
+                            {q}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="ref-highlight">What stood out today?</Label>

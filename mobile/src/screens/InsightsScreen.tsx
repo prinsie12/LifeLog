@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassSurface } from '../components/GlassSurface';
+import { MobileAiIntelligencePanel } from '../components/MobileAiIntelligencePanel';
 import { SectionHeader } from '../components/SectionHeader';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { computeMobileInsights, type InsightsWindow } from '../lib/analytics';
@@ -453,6 +454,8 @@ export function InsightsScreen() {
           ))}
         </GlassSurface>
       )}
+      {/* Stage N3 Grounded Personal Intelligence (Shared Server AI) */}
+      <MobileAiIntelligencePanel />
     </ScrollView>
   );
 }

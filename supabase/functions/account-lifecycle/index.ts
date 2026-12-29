@@ -118,6 +118,10 @@ Deno.serve(async (req: Request) => {
       goalsRes,
       milestonesRes,
       suggestionsRes,
+      embeddingsRes,
+      usageLogsRes,
+      summaryCacheRes,
+      relatedDismissalsRes,
     ] = await Promise.all([
       userClient.from("profiles").select("*").eq("user_id", userId).maybeSingle(),
       userClient.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
@@ -133,6 +137,10 @@ Deno.serve(async (req: Request) => {
       userClient.from("goals").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
       userClient.from("milestones").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
       userClient.from("ai_suggestions").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
+      userClient.from("ai_embeddings").select("id, timeline_entry_id, embedding_model, embedding_dimensions, status, updated_at").eq("user_id", userId).order("updated_at", { ascending: false }),
+      userClient.from("ai_usage_logs").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
+      userClient.from("ai_summary_cache").select("*").eq("user_id", userId).order("updated_at", { ascending: false }),
+      userClient.from("ai_related_dismissals").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
     ]);
 
     const firstError = [
@@ -150,6 +158,10 @@ Deno.serve(async (req: Request) => {
       goalsRes.error,
       milestonesRes.error,
       suggestionsRes.error,
+      embeddingsRes.error,
+      usageLogsRes.error,
+      summaryCacheRes.error,
+      relatedDismissalsRes.error,
     ].find(Boolean);
 
     if (firstError) {
@@ -168,6 +180,10 @@ Deno.serve(async (req: Request) => {
     const goals = goalsRes.data ?? [];
     const milestones = milestonesRes.data ?? [];
     const aiSuggestions = suggestionsRes.data ?? [];
+    const aiEmbeddings = embeddingsRes.data ?? [];
+    const aiUsageLogs = usageLogsRes.data ?? [];
+    const aiSummaryCache = summaryCacheRes.data ?? [];
+    const aiRelatedDismissals = relatedDismissalsRes.data ?? [];
 
     return jsonResponse({
       exportVersion: "1.0",
@@ -189,6 +205,10 @@ Deno.serve(async (req: Request) => {
         goals: goals.length,
         milestones: milestones.length,
         aiSuggestions: aiSuggestions.length,
+        aiEmbeddings: aiEmbeddings.length,
+        aiUsageLogs: aiUsageLogs.length,
+        aiSummaryCache: aiSummaryCache.length,
+        aiRelatedDismissals: aiRelatedDismissals.length,
       },
       data: {
         profile: profileRes.data ?? null,
@@ -205,6 +225,10 @@ Deno.serve(async (req: Request) => {
         goals,
         milestones,
         aiSuggestions,
+        aiEmbeddings,
+        aiUsageLogs,
+        aiSummaryCache,
+        aiRelatedDismissals,
       },
     });
   }

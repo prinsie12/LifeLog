@@ -1,3 +1,4 @@
+import { callMobileDecideSuggestion } from './ai-client';
 import { mobileSupabase } from './supabase';
 import type {
   ContextualSuggestionItem,
@@ -701,13 +702,25 @@ export async function cloudUpdateSuggestion(
   status: 'approved' | 'dismissed',
   createdReminder?: ReminderItem | null
 ): Promise<void> {
+  if (!createdReminder) {
+    const serverRes = await callMobileDecideSuggestion(
+      id,
+      status === 'approved' ? 'approve' : 'reject'
+    );
+    if (serverRes.ok) {
+      return;
+    }
+  }
+
   const { supabase, user } = await requireSessionUser();
   const nowIso = new Date().toISOString();
   const { error } = await supabase
     .from('ai_suggestions')
     .update({
       status,
+      execution_status: status === 'approved' ? 'applied' : 'rejected',
       approved_at: status === 'approved' ? nowIso : null,
+      applied_at: status === 'approved' ? nowIso : null,
       dismissed_at: status === 'dismissed' ? nowIso : null,
     })
     .eq('id', id)

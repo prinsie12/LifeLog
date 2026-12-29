@@ -627,6 +627,18 @@ export async function persistSuggestionDecision(
   status: 'approved' | 'dismissed',
   createdReminder?: ReminderItem | null
 ): Promise<void> {
+  // Prefer atomic server-side allowlisted suggestion decision endpoint when available
+  if (typeof window !== 'undefined' && !createdReminder) {
+    const response = await fetch(`/api/ai/suggestions/${encodeURIComponent(id)}/decision`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision: status === 'approved' ? 'approve' : 'reject' }),
+    });
+    if (response.ok) {
+      return;
+    }
+  }
+
   const supabase = createClient();
   const userId = await getAuthenticatedUserId();
   const nowIso = new Date().toISOString();
@@ -635,7 +647,9 @@ export async function persistSuggestionDecision(
     .from('ai_suggestions')
     .update({
       status,
+      execution_status: status === 'approved' ? 'applied' : 'rejected',
       approved_at: status === 'approved' ? nowIso : null,
+      applied_at: status === 'approved' ? nowIso : null,
       dismissed_at: status === 'dismissed' ? nowIso : null,
     })
     .eq('id', id)

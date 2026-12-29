@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
 } from 'lucide-react';
+import { OneLineCaptureBar } from '@/components/capture/one-line-capture-bar';
 import { useWorkspace } from '@/components/providers/workspace-provider';
 import { RescheduleDialog } from '@/components/timeline/reschedule-dialog';
 import { TimelineEntryCard } from '@/components/timeline/timeline-entry-card';
@@ -245,6 +246,9 @@ export function LivingTimelineView() {
           </Button>
         </div>
       </header>
+
+      {/* Zero-style One-Line Intelligent Capture Bar */}
+      <OneLineCaptureBar />
 
       {/* View Mode & Date Range Bar */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

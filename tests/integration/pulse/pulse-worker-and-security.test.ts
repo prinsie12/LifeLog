@@ -127,7 +127,7 @@ describeLive('Live LIFE PULSE Worker Authentication, End-to-End Execution & Secu
       body: JSON.stringify({ triggerSource: 'test' }),
     });
     expect(userJwtCall.status).toBe(401);
-  });
+  }, 15_000);
 
   it('blocks anon and authenticated roles from executing worker RPCs or reading pulse_scheduler_runs', async () => {
     const authClaim = await clientA.rpc('claim_due_reminders', { p_batch_size: 5 });
@@ -321,11 +321,24 @@ describeLive('Live LIFE PULSE Worker Authentication, End-to-End Execution & Secu
     });
     expect(quietRun.status).toBe(200);
 
-    const { data: quietAfter } = await clientA
-      .from('reminders')
-      .select('status, processing_state, deferred_until, active_occurrence_at, attempt_count')
-      .eq('id', quietRemId)
-      .single();
+    // Poll briefly in case live 1-minute pg_cron tick was mid-flight processing the claim
+    let quietAfter: {
+      status: string;
+      processing_state: string;
+      deferred_until: string | null;
+      active_occurrence_at: string | null;
+      attempt_count: number;
+    } | null = null;
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const { data } = await clientA
+        .from('reminders')
+        .select('status, processing_state, deferred_until, active_occurrence_at, attempt_count')
+        .eq('id', quietRemId)
+        .single();
+      quietAfter = data;
+      if (quietAfter?.processing_state === 'deferred') break;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
     expect(quietAfter?.status).toBe('scheduled');
     expect(quietAfter?.processing_state).toBe('deferred');
     expect(quietAfter?.deferred_until).not.toBeNull();

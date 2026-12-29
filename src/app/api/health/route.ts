@@ -11,7 +11,7 @@ export async function GET() {
       status: 'ok',
       service: 'lifelog',
       version: '0.1.0',
-      stage: 'N2',
+      stage: 'N3',
       timestamp: new Date().toISOString(),
       integrations,
     },

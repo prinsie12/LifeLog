@@ -25,6 +25,10 @@ export interface PersonalDataExportPayload {
     goals: number;
     milestones: number;
     aiSuggestions: number;
+    aiEmbeddings: number;
+    aiUsageLogs: number;
+    aiSummaryCache: number;
+    aiRelatedDismissals: number;
   };
   data: {
     profile: Database['public']['Tables']['profiles']['Row'] | null;
@@ -41,6 +45,17 @@ export interface PersonalDataExportPayload {
     goals: Database['public']['Tables']['goals']['Row'][];
     milestones: Database['public']['Tables']['milestones']['Row'][];
     aiSuggestions: Database['public']['Tables']['ai_suggestions']['Row'][];
+    aiEmbeddings: Array<{
+      id: string;
+      timeline_entry_id: string;
+      embedding_model: string;
+      embedding_dimensions: number;
+      status: string;
+      updated_at: string;
+    }>;
+    aiUsageLogs: Database['public']['Tables']['ai_usage_logs']['Row'][];
+    aiSummaryCache: Database['public']['Tables']['ai_summary_cache']['Row'][];
+    aiRelatedDismissals: Database['public']['Tables']['ai_related_dismissals']['Row'][];
   };
 }
 
@@ -69,6 +84,10 @@ export async function exportUserPersonalData(
     goalsRes,
     milestonesRes,
     suggestionsRes,
+    embeddingsRes,
+    usageLogsRes,
+    summaryCacheRes,
+    relatedDismissalsRes,
   ] = await Promise.all([
     supabase.from('profiles').select('*').eq('user_id', userId).maybeSingle(),
     supabase.from('user_settings').select('*').eq('user_id', userId).maybeSingle(),
@@ -120,6 +139,26 @@ export async function exportUserPersonalData(
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: false }),
+    supabase
+      .from('ai_embeddings')
+      .select('id, timeline_entry_id, embedding_model, embedding_dimensions, status, updated_at')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false }),
+    supabase
+      .from('ai_usage_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('ai_summary_cache')
+      .select('*')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false }),
+    supabase
+      .from('ai_related_dismissals')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
   ]);
 
   const errors = [
@@ -137,6 +176,10 @@ export async function exportUserPersonalData(
     goalsRes.error,
     milestonesRes.error,
     suggestionsRes.error,
+    embeddingsRes.error,
+    usageLogsRes.error,
+    summaryCacheRes.error,
+    relatedDismissalsRes.error,
   ].filter(Boolean);
 
   if (errors.length > 0) {
@@ -155,6 +198,10 @@ export async function exportUserPersonalData(
   const goals = goalsRes.data ?? [];
   const milestones = milestonesRes.data ?? [];
   const aiSuggestions = suggestionsRes.data ?? [];
+  const aiEmbeddings = embeddingsRes.data ?? [];
+  const aiUsageLogs = usageLogsRes.data ?? [];
+  const aiSummaryCache = summaryCacheRes.data ?? [];
+  const aiRelatedDismissals = relatedDismissalsRes.data ?? [];
 
   return {
     exportVersion: '1.0',
@@ -176,6 +223,10 @@ export async function exportUserPersonalData(
       goals: goals.length,
       milestones: milestones.length,
       aiSuggestions: aiSuggestions.length,
+      aiEmbeddings: aiEmbeddings.length,
+      aiUsageLogs: aiUsageLogs.length,
+      aiSummaryCache: aiSummaryCache.length,
+      aiRelatedDismissals: aiRelatedDismissals.length,
     },
     data: {
       profile: profileRes.data ?? null,
@@ -192,6 +243,10 @@ export async function exportUserPersonalData(
       goals,
       milestones,
       aiSuggestions,
+      aiEmbeddings,
+      aiUsageLogs,
+      aiSummaryCache,
+      aiRelatedDismissals,
     },
   };
 }
