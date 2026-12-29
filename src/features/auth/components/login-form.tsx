@@ -4,16 +4,20 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { AtSign, Lock } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   loginAction,
   resendVerificationAction,
   type ActionResult,
 } from '@/features/auth/actions';
+import {
+  AuthPrivacyNotice,
+  SocialAuthButtons,
+} from '@/features/auth/components/social-auth-buttons';
 import { loginSchema, type LoginInput } from '@/features/auth/schemas';
 import { saveLocalPreviewAccount } from '@/lib/workspace/local-auth';
 
@@ -91,19 +95,15 @@ export function LoginForm({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1.5">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Sign in to LIFELOG</h1>
-        <p className="text-sm text-ink-secondary">
-          Access your private timeline, memories, and daily plans.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <h1 className="text-center text-[17px] font-semibold tracking-tight text-ink">
+        Sign in or create your lifelog account.
+      </h1>
 
       {localPreviewMode && (
         <Alert variant="info" title="Local Frontend Preview">
           <p>
-            No backend connected yet — sign in with any email and password to explore the full UI
-            locally, or{' '}
+            No backend connected yet — sign in with any email and password to explore locally, or{' '}
             <Link href="/home" className="font-medium underline">
               enter directly
             </Link>
@@ -139,21 +139,30 @@ export function LoginForm({
         <Alert variant="success">{resendState.message}</Alert>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <SocialAuthButtons nextPath={nextPath} localPreviewMode={localPreviewMode} />
+
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-2.5">
         <input type="hidden" {...register('next')} />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="login-email" required>
+        <div className="space-y-1">
+          <label htmlFor="login-email" className="sr-only">
             Email
-          </Label>
-          <Input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            hasError={Boolean(errors.email)}
-            {...register('email')}
-          />
+          </label>
+          <div className="relative">
+            <AtSign
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+              aria-hidden="true"
+            />
+            <Input
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              placeholder="Enter your email address"
+              hasError={Boolean(errors.email)}
+              className="h-10 rounded-lg pl-9"
+              {...register('email')}
+            />
+          </div>
           {errors.email && (
             <p className="text-xs text-status-danger" role="alert">
               {errors.email.message}
@@ -161,26 +170,31 @@ export function LoginForm({
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="login-password" required>
-              Password
-            </Label>
+        <div className="space-y-1">
+          <label htmlFor="login-password" className="sr-only">
+            Password
+          </label>
+          <div className="relative">
+            <Lock
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+              aria-hidden="true"
+            />
+            <Input
+              id="login-password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              hasError={Boolean(errors.password)}
+              className="h-10 rounded-lg pl-9 pr-16"
+              {...register('password')}
+            />
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-accent hover:underline"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted hover:text-ink transition-colors"
             >
-              Forgot password?
+              Forgot?
             </Link>
           </div>
-          <Input
-            id="login-password"
-            type="password"
-            autoComplete="current-password"
-            placeholder="Enter your password"
-            hasError={Boolean(errors.password)}
-            {...register('password')}
-          />
           {errors.password && (
             <p className="text-xs text-status-danger" role="alert">
               {errors.password.message}
@@ -188,17 +202,27 @@ export function LoginForm({
           )}
         </div>
 
-        <Button type="submit" className="w-full" disabled={isPending}>
+        <Button
+          type="submit"
+          className="mt-1 h-10 w-full rounded-lg font-medium"
+          disabled={isPending}
+        >
           {isPending ? 'Signing in...' : 'Sign in'}
         </Button>
       </form>
 
-      <p className="text-center text-sm text-ink-secondary">
-        New to LIFELOG?{' '}
-        <Link href="/signup" className="font-medium text-accent hover:underline">
-          Create an account
-        </Link>
-      </p>
+      <div className="space-y-2 pt-0.5">
+        <p className="text-center text-xs text-ink-secondary">
+          New to LIFELOG?{' '}
+          <Link
+            href="/signup"
+            className="font-medium text-ink underline underline-offset-2 hover:text-ink-secondary transition-colors"
+          >
+            Create an account
+          </Link>
+        </p>
+        <AuthPrivacyNotice />
+      </div>
     </div>
   );
 }

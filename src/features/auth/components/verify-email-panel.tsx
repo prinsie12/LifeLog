@@ -3,12 +3,11 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MailCheck } from 'lucide-react';
+import { AtSign, MailCheck } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { resendVerificationAction, type ActionResult } from '@/features/auth/actions';
 import {
   resendVerificationSchema,
@@ -43,13 +42,15 @@ export function VerifyEmailPanel({ initialEmail }: VerifyEmailPanelProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <div className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-line bg-surface text-accent">
+    <div className="space-y-5">
+      <div className="space-y-2 text-center">
+        <div className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-canvas text-ink">
           <MailCheck className="size-5" aria-hidden="true" />
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Verify your email</h1>
-        <p className="text-sm text-ink-secondary leading-relaxed">
+        <h1 className="text-[17px] font-semibold tracking-tight text-ink">
+          Verify your email address.
+        </h1>
+        <p className="text-xs leading-relaxed text-ink-secondary">
           {initialEmail ? (
             <>
               We sent a verification link to{' '}
@@ -67,37 +68,48 @@ export function VerifyEmailPanel({ initialEmail }: VerifyEmailPanelProps) {
       )}
       {serverState?.error && <Alert variant="error">{serverState.error}</Alert>}
 
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-        className="space-y-4 rounded-lg border border-line bg-surface p-4"
-      >
-        <div className="space-y-1.5">
-          <Label htmlFor="resend-email" required>
-            Need another verification link?
-          </Label>
-          <Input
-            id="resend-email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            hasError={Boolean(errors.email)}
-            {...register('email')}
-          />
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-2.5">
+        <div className="space-y-1">
+          <label htmlFor="resend-email" className="sr-only">
+            Email
+          </label>
+          <div className="relative">
+            <AtSign
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+              aria-hidden="true"
+            />
+            <Input
+              id="resend-email"
+              type="email"
+              autoComplete="email"
+              placeholder="Enter your email address"
+              hasError={Boolean(errors.email)}
+              className="h-10 rounded-lg pl-9"
+              {...register('email')}
+            />
+          </div>
           {errors.email && (
             <p className="text-xs text-status-danger" role="alert">
               {errors.email.message}
             </p>
           )}
         </div>
-        <Button type="submit" variant="outline" className="w-full" disabled={isPending}>
+        <Button
+          type="submit"
+          variant="outline"
+          className="h-10 w-full rounded-lg bg-canvas font-medium"
+          disabled={isPending}
+        >
           {isPending ? 'Sending...' : 'Resend verification email'}
         </Button>
       </form>
 
-      <p className="text-center text-sm text-ink-secondary">
+      <p className="text-center text-xs text-ink-secondary">
         Already verified?{' '}
-        <Link href="/login" className="font-medium text-accent hover:underline">
+        <Link
+          href="/login"
+          className="font-medium text-ink underline underline-offset-2 hover:text-ink-secondary transition-colors"
+        >
           Return to sign in
         </Link>
       </p>
