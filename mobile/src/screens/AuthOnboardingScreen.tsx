@@ -23,7 +23,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlassBackdrop } from '../components/GlassBackdrop';
-import { GlassSurface } from '../components/GlassSurface';
 import { VoiceNotePlayer } from '../components/VoiceNotePlayer';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { formatDurationSeconds } from '../lib/dates';
@@ -571,29 +570,103 @@ export function AuthOnboardingScreen() {
     ? Math.round(((Math.max(8, Math.min(16, setupScreen)) - 7) / 9) * 100)
     : 0;
 
+  const canGoBack =
+    (activeScreen >= 2 && activeScreen <= 6) ||
+    (isAuthenticatedSetup && !showVerifiedInterstitial && activeScreen >= 9 && activeScreen <= 15);
+
+  const handleTopBack = () => {
+    clearFeedback();
+    if (activeScreen >= 2 && activeScreen <= 4) {
+      setPreAuthScreen((activeScreen - 1) as 1 | 2 | 3);
+      return;
+    }
+    if (activeScreen === 5) {
+      setPreAuthScreen(1);
+      return;
+    }
+    if (activeScreen === 6) {
+      setPreAuthScreen(5);
+      return;
+    }
+    if (isAuthenticatedSetup && activeScreen > 8 && activeScreen <= 15) {
+      setSetupScreen(activeScreen - 1);
+    }
+  };
+
+  const renderThemeToggle = () => (
+    <View
+      style={[
+        styles.themePill,
+        { backgroundColor: palette.surfaceMuted, borderColor: palette.line },
+      ]}
+    >
+      {(['light', 'dark', 'system'] as ThemePreference[]).map((mode) => {
+        const active = state.settings.theme === mode;
+        return (
+          <Pressable
+            key={mode}
+            onPress={() => updateSettings({ theme: mode })}
+            accessibilityLabel={`Switch theme to ${mode}`}
+            style={[styles.themeBtn, active && { backgroundColor: palette.accent }]}
+          >
+            <Ionicons
+              name={
+                mode === 'light'
+                  ? 'sunny'
+                  : mode === 'dark'
+                    ? 'moon'
+                    : 'phone-portrait-outline'
+              }
+              size={14}
+              color={active ? palette.accentForeground : palette.inkMuted}
+            />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: palette.canvas }]}>
       <GlassBackdrop palette={palette} />
-      <SafeAreaView style={styles.flex}>
+      <SafeAreaView style={styles.flex} edges={['top', 'bottom', 'left', 'right']}>
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-            {/* Compact Top Bar */}
-            <View style={styles.brandRow}>
-              <View style={[styles.brandMark, { backgroundColor: palette.accent }]}>
-                <View style={[styles.brandDot, { backgroundColor: palette.accentForeground }]} />
-                <View style={[styles.brandRail, { backgroundColor: palette.accentForeground }]} />
-              </View>
-              <View style={styles.flex}>
-                <Text style={[styles.brandTitle, { color: palette.ink }]}>LIFELOG</Text>
-                <Text style={[styles.brandSub, { color: palette.inkMuted }]}>
-                  {isAuthenticatedSetup
-                    ? `STEP ${setupScreen - 7} OF 9`
-                    : 'YOUR LIFE, REMEMBERED.'}
+          {/* Minimal Full-Screen Top Chrome */}
+          <View style={styles.topBar}>
+            <View style={styles.topBarLeft}>
+              {canGoBack ? (
+                <Pressable
+                  onPress={handleTopBack}
+                  hitSlop={12}
+                  accessibilityLabel="Go back"
+                  style={[
+                    styles.iconCircleBtn,
+                    { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+                  ]}
+                >
+                  <Ionicons name="arrow-back" size={18} color={palette.ink} />
+                </Pressable>
+              ) : isAuthenticatedSetup && !showVerifiedInterstitial ? (
+                <Text style={[styles.stepCounter, { color: palette.inkMuted }]}>
+                  STEP {Math.max(1, setupScreen - 7)} OF 9
                 </Text>
-              </View>
+              ) : (
+                <View style={styles.topSpacer} />
+              )}
+            </View>
+
+            <View style={styles.topBarCenter}>
+              {isAuthenticatedSetup && !showVerifiedInterstitial && canGoBack && (
+                <Text style={[styles.stepCounter, { color: palette.inkMuted }]}>
+                  STEP {Math.max(1, setupScreen - 7)} OF 9
+                </Text>
+              )}
+            </View>
+
+            <View style={styles.topBarRight}>
               {activeScreen >= 2 && activeScreen <= 4 ? (
                 <Pressable
                   onPress={() => {
@@ -601,157 +674,197 @@ export function AuthOnboardingScreen() {
                     setAuthTab('signup');
                     setPreAuthScreen(5);
                   }}
+                  hitSlop={10}
                 >
-                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: palette.inkSecondary }}>
-                    Skip
-                  </Text>
+                  <Text style={[styles.topActionText, { color: palette.inkSecondary }]}>Skip</Text>
                 </Pressable>
-              ) : isAuthenticatedSetup ? (
-                <Pressable onPress={signOutLocal}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: palette.inkSecondary }}>
+              ) : isAuthenticatedSetup && !showVerifiedInterstitial ? (
+                <Pressable onPress={signOutLocal} hitSlop={10}>
+                  <Text style={[styles.topActionText, { color: palette.inkSecondary }]}>
                     Sign out
                   </Text>
                 </Pressable>
+              ) : activeScreen === 1 || activeScreen === 5 || activeScreen === 6 ? (
+                renderThemeToggle()
               ) : (
-                <GlassSurface palette={palette} radius={10} contentStyle={styles.themePill}>
-                  {(['light', 'dark', 'system'] as ThemePreference[]).map((mode) => {
-                    const active = state.settings.theme === mode;
-                    return (
-                      <Pressable
-                        key={mode}
-                        onPress={() => updateSettings({ theme: mode })}
-                        style={[styles.themeBtn, active && { backgroundColor: palette.accent }]}
-                      >
-                        <Ionicons
-                          name={
-                            mode === 'light'
-                              ? 'sunny'
-                              : mode === 'dark'
-                                ? 'moon'
-                                : 'phone-portrait-outline'
-                          }
-                          size={13}
-                          color={active ? palette.accentForeground : palette.inkMuted}
-                        />
-                      </Pressable>
-                    );
-                  })}
-                </GlassSurface>
+                <View style={styles.topSpacer} />
               )}
             </View>
+          </View>
 
-            {isAuthenticatedSetup && !showVerifiedInterstitial && (
-              <View style={[styles.progressTrack, { backgroundColor: palette.surfaceMuted }]}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { backgroundColor: palette.accent, width: `${setupProgressPct}%` },
-                  ]}
-                />
+          {isAuthenticatedSetup && !showVerifiedInterstitial && (
+            <View style={[styles.progressTrack, { backgroundColor: palette.surfaceMuted }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { backgroundColor: palette.accent, width: `${setupProgressPct}%` },
+                ]}
+              />
+            </View>
+          )}
+
+          <ScrollView
+            style={styles.flex}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {error && (
+              <View
+                style={[
+                  styles.alertBox,
+                  { backgroundColor: palette.dangerBg, borderColor: palette.dangerBorder },
+                ]}
+              >
+                <Text style={[styles.alertText, { color: palette.danger }]}>{error}</Text>
               </View>
             )}
 
-            <GlassSurface palette={palette} radius={16} strong contentStyle={styles.cardBody}>
-              {error && (
-                <View
-                  style={[
-                    styles.alertBox,
-                    { backgroundColor: palette.dangerBg, borderColor: palette.dangerBorder },
-                  ]}
-                >
-                  <Text style={[styles.alertText, { color: palette.danger }]}>{error}</Text>
-                </View>
-              )}
+            {notice && (
+              <View
+                style={[
+                  styles.alertBox,
+                  { backgroundColor: palette.surfaceMuted, borderColor: palette.lineStrong },
+                ]}
+              >
+                <Text style={[styles.alertText, { color: palette.ink }]}>{notice}</Text>
+              </View>
+            )}
 
-              {notice && (
-                <View
-                  style={[
-                    styles.alertBox,
-                    { backgroundColor: palette.surfaceMuted, borderColor: palette.lineStrong },
-                  ]}
-                >
-                  <Text style={[styles.alertText, { color: palette.ink }]}>{notice}</Text>
-                </View>
-              )}
-
-              {/* ==================== SCREEN 01: WELCOME ==================== */}
-              {activeScreen === 1 && (
-                <View style={styles.centerBlock}>
-                  <View style={[styles.heroCircle, { backgroundColor: palette.accent }]}>
-                    <Ionicons name="time-outline" size={32} color={palette.accentForeground} />
+            {/* ==================== SCREEN 01: WELCOME ==================== */}
+            {activeScreen === 1 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.heroStage}>
+                  <View style={[styles.welcomeCircle, { backgroundColor: palette.accent }]}>
+                    <Ionicons name="time-outline" size={40} color={palette.accentForeground} />
                   </View>
-                  <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>LIFELOG</Text>
-                  <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                  <Text style={[styles.welcomeWordmark, { color: palette.ink }]}>LIFELOG</Text>
+                  <Text style={[styles.heroTitle, { color: palette.ink }]}>
                     Your life, remembered.
                   </Text>
-                  <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                  <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                     A personal space for everything that matters.
                   </Text>
+                </View>
 
-                  <View style={styles.fullWidthStack}>
+                <View style={styles.bottomActions}>
+                  <Pressable
+                    onPress={() => {
+                      clearFeedback();
+                      setPreAuthScreen(2);
+                    }}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                  >
+                    <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                      Get Started
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      clearFeedback();
+                      setAuthTab('login');
+                      setPreAuthScreen(5);
+                    }}
+                    style={[styles.ghostBtn, { borderColor: palette.line }]}
+                  >
+                    <Text style={[styles.secondaryBtnText, { color: palette.ink }]}>Sign In</Text>
+                  </Pressable>
+
+                  {!cloudEnabled && (
                     <Pressable
-                      onPress={() => {
-                        clearFeedback();
-                        setPreAuthScreen(2);
-                      }}
-                      style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                      onPress={() => signInLocal('preview@lifelog.app', 'Alex', true)}
+                      style={styles.textLinkBtn}
                     >
-                      <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                        Get Started
+                      <Text style={{ fontSize: 12.5, fontWeight: '600', color: palette.inkMuted }}>
+                        Skip to local UI preview →
                       </Text>
                     </Pressable>
-
-                    <Pressable
-                      onPress={() => {
-                        clearFeedback();
-                        setAuthTab('login');
-                        setPreAuthScreen(5);
-                      }}
-                      style={[
-                        styles.secondaryBtn,
-                        { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
-                      ]}
-                    >
-                      <Text style={[styles.secondaryBtnText, { color: palette.ink }]}>Sign In</Text>
-                    </Pressable>
-
-                    {!cloudEnabled && (
-                      <Pressable
-                        onPress={() => signInLocal('preview@lifelog.app', 'Alex', true)}
-                        style={{ alignSelf: 'center', paddingTop: 6 }}
-                      >
-                        <Text style={{ fontSize: 12, fontWeight: '600', color: palette.inkMuted }}>
-                          Skip to local UI preview →
-                        </Text>
-                      </Pressable>
-                    )}
-                  </View>
+                  )}
                 </View>
-              )}
+              </View>
+            )}
 
-              {/* ==================== SCREENS 02–04: INTRO SLIDES ==================== */}
-              {activeScreen >= 2 && activeScreen <= 4 && (() => {
-                const slide = INTRO_SLIDES[activeScreen - 2]!;
-                return (
-                  <View style={styles.centerBlock}>
+            {/* ==================== SCREENS 02–04: INTRO SLIDES ==================== */}
+            {activeScreen >= 2 && activeScreen <= 4 && (() => {
+              const slide = INTRO_SLIDES[activeScreen - 2]!;
+              return (
+                <View style={styles.fullScreenStep}>
+                  <View style={styles.heroStage}>
                     <View
                       style={[
-                        styles.emblemCircle,
-                        { borderColor: palette.lineStrong, backgroundColor: palette.surfaceMuted },
+                        styles.introVisualFrame,
+                        { borderColor: palette.line, backgroundColor: palette.surfaceMuted },
                       ]}
                     >
-                      <Ionicons name={slide.icon} size={30} color={palette.ink} />
+                      {activeScreen === 2 && (
+                        <View style={styles.visualTimeline}>
+                          <Ionicons name="calendar-outline" size={44} color={palette.ink} />
+                          <View style={styles.visualBars}>
+                            <View style={[styles.visualBarLg, { backgroundColor: palette.ink }]} />
+                            <View style={[styles.visualBarSm, { backgroundColor: palette.inkMuted }]} />
+                          </View>
+                        </View>
+                      )}
+                      {activeScreen === 3 && (
+                        <View style={styles.visualCaptureRow}>
+                          {(
+                            [
+                              { icon: 'document-text-outline', label: 'Text' },
+                              { icon: 'image-outline', label: 'Photo' },
+                              { icon: 'mic-outline', label: 'Voice' },
+                            ] as const
+                          ).map((item) => (
+                            <View
+                              key={item.label}
+                              style={[
+                                styles.visualCaptureTile,
+                                {
+                                  borderColor: palette.lineStrong,
+                                  backgroundColor: palette.surfaceElevated,
+                                },
+                              ]}
+                            >
+                              <Ionicons name={item.icon} size={22} color={palette.ink} />
+                              <Text style={[styles.visualCaptureLabel, { color: palette.inkMuted }]}>
+                                {item.label}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+                      {activeScreen === 4 && (
+                        <View style={styles.visualTimeline}>
+                          <Ionicons name="notifications-outline" size={44} color={palette.ink} />
+                          <View
+                            style={[
+                              styles.visualPromptPill,
+                              {
+                                borderColor: palette.lineStrong,
+                                backgroundColor: palette.surfaceElevated,
+                              },
+                            ]}
+                          >
+                            <Text style={[styles.visualPromptText, { color: palette.ink }]}>
+                              LIFE PULSE · Approval-gated AI
+                            </Text>
+                          </View>
+                        </View>
+                      )}
                     </View>
+
                     <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>
                       {slide.eyebrow}
                     </Text>
-                    <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                    <Text style={[styles.heroTitle, { color: palette.ink }]}>
                       {slide.headline}
                     </Text>
-                    <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                    <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                       {slide.description}
                     </Text>
+                  </View>
 
+                  <View style={styles.introFooterRow}>
                     <View style={styles.dotsRow}>
                       {INTRO_SLIDES.map((s) => {
                         const active = s.screen === activeScreen;
@@ -759,10 +872,11 @@ export function AuthOnboardingScreen() {
                           <Pressable
                             key={s.screen}
                             onPress={() => setPreAuthScreen(s.screen)}
+                            hitSlop={8}
                             style={[
                               styles.dot,
                               {
-                                width: active ? 22 : 7,
+                                width: active ? 26 : 8,
                                 backgroundColor: active ? palette.accent : palette.lineStrong,
                               },
                             ]}
@@ -771,60 +885,40 @@ export function AuthOnboardingScreen() {
                       })}
                     </View>
 
-                    <View style={styles.navRow}>
-                      <Pressable
-                        onPress={() =>
-                          setPreAuthScreen(
-                            (activeScreen - 1) as 1 | 2 | 3
-                          )
+                    <Pressable
+                      onPress={() => {
+                        if (activeScreen < 4) {
+                          setPreAuthScreen((activeScreen + 1) as 3 | 4);
+                        } else {
+                          setAuthTab('signup');
+                          setPreAuthScreen(5);
                         }
-                        style={[
-                          styles.outlineSmBtn,
-                          { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
-                        ]}
-                      >
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink }}>
-                          Back
-                        </Text>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => {
-                          if (activeScreen < 4) {
-                            setPreAuthScreen((activeScreen + 1) as 3 | 4);
-                          } else {
-                            setAuthTab('signup');
-                            setPreAuthScreen(5);
-                          }
-                        }}
-                        style={[styles.primaryBtn, { flex: 1, marginTop: 0, backgroundColor: palette.accent }]}
-                      >
-                        <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                          {activeScreen < 4 ? 'Next →' : 'Create Account →'}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                );
-              })()}
-
-              {/* ==================== SCREEN 05: CREATE ACCOUNT / SIGN IN ==================== */}
-              {activeScreen === 5 && (
-                <View style={styles.formBlock}>
-                  <View style={styles.headerRow}>
-                    <Pressable onPress={() => setPreAuthScreen(1)} hitSlop={8}>
-                      <Ionicons name="arrow-back" size={20} color={palette.ink} />
+                      }}
+                      style={[styles.introNextBtn, { backgroundColor: palette.accent }]}
+                    >
+                      <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                        {activeScreen < 4 ? 'Next' : 'Continue'}
+                      </Text>
+                      <Ionicons name="arrow-forward" size={17} color={palette.accentForeground} />
                     </Pressable>
-                    <View style={styles.flex}>
-                      <Text style={[styles.heading, { color: palette.ink }]}>
-                        {authTab === 'signup' ? 'Create your account.' : 'Sign in to LIFELOG.'}
-                      </Text>
-                      <Text style={[styles.subtext, { color: palette.inkSecondary }]}>
-                        {authTab === 'signup'
-                          ? 'Start your LIFELOG journey.'
-                          : 'Access your private timeline and memories.'}
-                      </Text>
-                    </View>
+                  </View>
+                </View>
+              );
+            })()}
+
+            {/* ==================== SCREEN 05: CREATE ACCOUNT / SIGN IN ==================== */}
+            {activeScreen === 5 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.formStage}>
+                  <View style={styles.screenHeaderLeft}>
+                    <Text style={[styles.screenTitleLeft, { color: palette.ink }]}>
+                      {authTab === 'signup' ? 'Create your account.' : 'Sign in to LIFELOG.'}
+                    </Text>
+                    <Text style={[styles.screenSubLeft, { color: palette.inkSecondary }]}>
+                      {authTab === 'signup'
+                        ? 'Start your LIFELOG journey.'
+                        : 'Access your private timeline and memories.'}
+                    </Text>
                   </View>
 
                   <View style={[styles.segment, { backgroundColor: palette.surfaceMuted }]}>
@@ -918,7 +1012,7 @@ export function AuthOnboardingScreen() {
                       >
                         <Ionicons
                           name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                          size={18}
+                          size={19}
                           color={palette.inkMuted}
                         />
                       </Pressable>
@@ -954,7 +1048,7 @@ export function AuthOnboardingScreen() {
                         >
                           <Ionicons
                             name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-                            size={18}
+                            size={19}
                             color={palette.inkMuted}
                           />
                         </Pressable>
@@ -962,6 +1056,27 @@ export function AuthOnboardingScreen() {
                     </View>
                   )}
 
+                  {cloudEnabled && authTab === 'login' && (
+                    <Pressable
+                      disabled={busy}
+                      onPress={async () => {
+                        clearFeedback();
+                        setBusy(true);
+                        const res = await authRequestPasswordReset(email);
+                        setBusy(false);
+                        if (!res.ok) setError(res.error ?? 'Could not send recovery email.');
+                        else setNotice(`Recovery link sent to ${email.trim().toLowerCase()}.`);
+                      }}
+                      style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: palette.inkSecondary }}>
+                        Forgot password? Send recovery link
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+
+                <View style={styles.bottomActions}>
                   <Pressable
                     onPress={() => void handleAuthSubmit()}
                     disabled={busy}
@@ -979,42 +1094,42 @@ export function AuthOnboardingScreen() {
                     </Text>
                   </Pressable>
 
-                  {cloudEnabled && authTab === 'login' && (
-                    <Pressable
-                      disabled={busy}
-                      onPress={async () => {
-                        clearFeedback();
-                        setBusy(true);
-                        const res = await authRequestPasswordReset(email);
-                        setBusy(false);
-                        if (!res.ok) setError(res.error ?? 'Could not send recovery email.');
-                        else setNotice(`Recovery link sent to ${email.trim().toLowerCase()}.`);
-                      }}
-                      style={{ alignSelf: 'center', paddingVertical: 4 }}
-                    >
-                      <Text style={{ fontSize: 12.5, fontWeight: '600', color: palette.inkSecondary }}>
-                        Forgot password? Send recovery link
+                  <Pressable
+                    onPress={() => {
+                      setAuthTab(authTab === 'signup' ? 'login' : 'signup');
+                      clearFeedback();
+                    }}
+                    style={styles.textLinkBtn}
+                  >
+                    <Text style={{ fontSize: 13.5, color: palette.inkSecondary }}>
+                      {authTab === 'signup'
+                        ? 'Already have an account? '
+                        : "Don't have an account? "}
+                      <Text style={{ fontWeight: '700', color: palette.ink }}>
+                        {authTab === 'signup' ? 'Sign In' : 'Create Account'}
                       </Text>
-                    </Pressable>
-                  )}
+                    </Text>
+                  </Pressable>
                 </View>
-              )}
+              </View>
+            )}
 
-              {/* ==================== SCREEN 06: EMAIL VERIFICATION ==================== */}
-              {activeScreen === 6 && (
-                <View style={styles.centerBlock}>
+            {/* ==================== SCREEN 06: EMAIL VERIFICATION ==================== */}
+            {activeScreen === 6 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.heroStage}>
                   <View
                     style={[
-                      styles.emblemCircle,
+                      styles.emblemCircleLg,
                       { borderColor: palette.lineStrong, backgroundColor: palette.surfaceMuted },
                     ]}
                   >
-                    <Ionicons name="mail-outline" size={28} color={palette.ink} />
+                    <Ionicons name="mail-outline" size={34} color={palette.ink} />
                   </View>
-                  <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                  <Text style={[styles.heroTitle, { color: palette.ink }]}>
                     Verify your email.
                   </Text>
-                  <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                  <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                     We&apos;ve sent a verification link to your email address.
                   </Text>
 
@@ -1025,13 +1140,13 @@ export function AuthOnboardingScreen() {
                         { backgroundColor: palette.surfaceMuted, borderColor: palette.line },
                       ]}
                     >
-                      <Text style={{ fontFamily: MONO_FONT, fontSize: 12, color: palette.ink }}>
+                      <Text style={{ fontFamily: MONO_FONT, fontSize: 12.5, color: palette.ink }}>
                         {pendingVerifyEmail}
                       </Text>
                     </View>
                   )}
 
-                  <View style={styles.fullWidthStack}>
+                  <View style={{ width: '100%', marginTop: 12 }}>
                     <TextInput
                       value={otpCode}
                       onChangeText={setOtpCode}
@@ -1050,86 +1165,95 @@ export function AuthOnboardingScreen() {
                         },
                       ]}
                     />
+                  </View>
+                </View>
 
-                    {otpCode.trim().length >= 6 && (
-                      <Pressable
-                        onPress={() => void handleVerifyOtp()}
-                        disabled={busy}
-                        style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
-                      >
-                        <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                          Verify Code
-                        </Text>
-                      </Pressable>
-                    )}
-
+                <View style={styles.bottomActions}>
+                  {otpCode.trim().length >= 6 && (
                     <Pressable
-                      onPress={() => void handleResendVerification()}
-                      disabled={busy}
-                      style={[
-                        styles.secondaryBtn,
-                        { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
-                      ]}
-                    >
-                      <Text style={[styles.secondaryBtnText, { color: palette.ink }]}>
-                        Resend Email
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => void handleCheckVerified()}
+                      onPress={() => void handleVerifyOtp()}
                       disabled={busy}
                       style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
                     >
                       <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                        {busy ? 'Checking...' : "I've verified my email"}
+                        Verify Code
                       </Text>
                     </Pressable>
+                  )}
 
-                    <Pressable
-                      onPress={() => {
-                        setAuthTab('login');
-                        setPreAuthScreen(5);
-                      }}
-                      style={{ alignSelf: 'center', paddingTop: 4 }}
-                    >
-                      <Text style={{ fontSize: 12, fontWeight: '600', color: palette.inkSecondary }}>
-                        Return to Sign In
-                      </Text>
-                    </Pressable>
-                  </View>
+                  <Pressable
+                    onPress={() => void handleCheckVerified()}
+                    disabled={busy}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                  >
+                    <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                      {busy ? 'Checking...' : "I've verified my email"}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => void handleResendVerification()}
+                    disabled={busy}
+                    style={[
+                      styles.secondaryBtn,
+                      { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+                    ]}
+                  >
+                    <Text style={[styles.secondaryBtnText, { color: palette.ink }]}>
+                      Resend Email
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      setAuthTab('login');
+                      setPreAuthScreen(5);
+                    }}
+                    style={styles.textLinkBtn}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: palette.inkSecondary }}>
+                      Return to Sign In
+                    </Text>
+                  </Pressable>
                 </View>
-              )}
+              </View>
+            )}
 
-              {/* ==================== SCREEN 07: VERIFICATION SUCCESS ==================== */}
-              {activeScreen === 7 && (
-                <View style={styles.centerBlock}>
-                  <View style={[styles.heroCircle, { backgroundColor: palette.accent }]}>
-                    <Ionicons name="checkmark" size={34} color={palette.accentForeground} />
+            {/* ==================== SCREEN 07: VERIFICATION SUCCESS ==================== */}
+            {activeScreen === 7 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.heroStage}>
+                  <View style={[styles.welcomeCircle, { backgroundColor: palette.accent }]}>
+                    <Ionicons name="checkmark" size={42} color={palette.accentForeground} />
                   </View>
-                  <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                  <Text style={[styles.heroTitle, { color: palette.ink }]}>
                     Email verified!
                   </Text>
-                  <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                  <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                     Your account is now ready to set up.
                   </Text>
+                </View>
+
+                <View style={styles.bottomActions}>
                   <Pressable
                     onPress={() => {
                       setShowVerifiedInterstitial(false);
                       setSetupScreen(8);
                     }}
-                    style={[styles.primaryBtn, { width: '100%', backgroundColor: palette.accent }]}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
                   >
                     <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                      Continue →
+                      Continue
                     </Text>
                   </Pressable>
                 </View>
-              )}
+              </View>
+            )}
 
-              {/* ==================== SCREEN 08: ABOUT YOU ==================== */}
-              {activeScreen === 8 && (
-                <View style={styles.formBlock}>
+            {/* ==================== SCREEN 08: ABOUT YOU ==================== */}
+            {activeScreen === 8 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.formStage}>
                   <View style={styles.centerHeader}>
                     <Pressable onPress={() => void handlePickAvatar()} style={styles.avatarWrap}>
                       {avatarPreviewUrl ? (
@@ -1137,11 +1261,11 @@ export function AuthOnboardingScreen() {
                       ) : (
                         <View
                           style={[
-                            styles.emblemCircle,
+                            styles.emblemCircleLg,
                             { borderColor: palette.lineStrong, backgroundColor: palette.surfaceMuted },
                           ]}
                         >
-                          <Ionicons name="person-outline" size={28} color={palette.ink} />
+                          <Ionicons name="person-outline" size={34} color={palette.ink} />
                         </View>
                       )}
                       <View
@@ -1150,11 +1274,11 @@ export function AuthOnboardingScreen() {
                           { backgroundColor: palette.accent, borderColor: palette.canvas },
                         ]}
                       >
-                        <Ionicons name="camera" size={12} color={palette.accentForeground} />
+                        <Ionicons name="camera" size={13} color={palette.accentForeground} />
                       </View>
                     </Pressable>
-                    <Text style={[styles.centerHeading, { color: palette.ink }]}>About you.</Text>
-                    <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                    <Text style={[styles.heroTitle, { color: palette.ink }]}>About you.</Text>
+                    <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                       Let&apos;s personalize your experience.
                     </Text>
                   </View>
@@ -1176,35 +1300,39 @@ export function AuthOnboardingScreen() {
                       ]}
                     />
                   </View>
+                </View>
 
+                <View style={styles.bottomActions}>
                   <Pressable
                     onPress={() => void handleSaveAboutYou()}
                     disabled={busy}
                     style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
                   >
                     <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                      {busy ? 'Saving...' : 'Continue →'}
+                      {busy ? 'Saving...' : 'Continue'}
                     </Text>
                   </Pressable>
                 </View>
-              )}
+              </View>
+            )}
 
-              {/* ==================== SCREEN 09: TIMEZONE ==================== */}
-              {activeScreen === 9 && (
-                <View style={styles.formBlock}>
+            {/* ==================== SCREEN 09: TIMEZONE ==================== */}
+            {activeScreen === 9 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.formStage}>
                   <View style={styles.centerHeader}>
                     <View
                       style={[
-                        styles.emblemCircle,
+                        styles.emblemCircleLg,
                         { borderColor: palette.lineStrong, backgroundColor: palette.surfaceMuted },
                       ]}
                     >
-                      <Ionicons name="globe-outline" size={28} color={palette.ink} />
+                      <Ionicons name="globe-outline" size={34} color={palette.ink} />
                     </View>
-                    <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                    <Text style={[styles.heroTitle, { color: palette.ink }]}>
                       Your timezone.
                     </Text>
-                    <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                    <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                       For accurate reminders and timeline entries.
                     </Text>
                   </View>
@@ -1217,7 +1345,14 @@ export function AuthOnboardingScreen() {
                   >
                     <View style={styles.flex}>
                       <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>SELECTED</Text>
-                      <Text style={{ fontFamily: MONO_FONT, fontSize: 13, fontWeight: '700', color: palette.ink }}>
+                      <Text
+                        style={{
+                          fontFamily: MONO_FONT,
+                          fontSize: 13.5,
+                          fontWeight: '700',
+                          color: palette.ink,
+                        }}
+                      >
                         {timezone}
                       </Text>
                     </View>
@@ -1278,162 +1413,172 @@ export function AuthOnboardingScreen() {
                       );
                     })}
                   </ScrollView>
-
-                  <View style={styles.navRow}>
-                    <Pressable
-                      onPress={() => setSetupScreen(8)}
-                      style={[
-                        styles.outlineSmBtn,
-                        { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink }}>Back</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void handleSaveTimezone()}
-                      disabled={busy}
-                      style={[styles.primaryBtn, { flex: 1, marginTop: 0, backgroundColor: palette.accent }]}
-                    >
-                      <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                        {busy ? 'Saving...' : 'Continue →'}
-                      </Text>
-                    </Pressable>
-                  </View>
                 </View>
-              )}
 
-              {/* ==================== SCREEN 10: APPEARANCE ==================== */}
-              {activeScreen === 10 && (
-                <View style={styles.formBlock}>
+                <View style={styles.bottomActions}>
+                  <Pressable
+                    onPress={() => void handleSaveTimezone()}
+                    disabled={busy}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                  >
+                    <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                      {busy ? 'Saving...' : 'Continue'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+
+            {/* ==================== SCREEN 10: APPEARANCE ==================== */}
+            {activeScreen === 10 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.formStage}>
                   <View style={styles.centerHeader}>
                     <View
                       style={[
-                        styles.emblemCircle,
+                        styles.emblemCircleLg,
                         { borderColor: palette.lineStrong, backgroundColor: palette.surfaceMuted },
                       ]}
                     >
-                      <Ionicons name="moon-outline" size={26} color={palette.ink} />
+                      <Ionicons name="moon-outline" size={32} color={palette.ink} />
                     </View>
-                    <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                    <Text style={[styles.heroTitle, { color: palette.ink }]}>
                       Choose your appearance.
                     </Text>
-                    <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                    <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                       Pick a theme that suits you.
                     </Text>
                   </View>
 
-                  {(
-                    [
-                      { value: 'light', label: 'Light', icon: 'sunny-outline' },
-                      { value: 'dark', label: 'Dark', icon: 'moon-outline' },
-                      { value: 'system', label: 'System Default', icon: 'phone-portrait-outline' },
-                    ] as const
-                  ).map((opt) => {
-                    const selected = state.settings.theme === opt.value;
-                    return (
-                      <Pressable
-                        key={opt.value}
-                        onPress={() => updateSettings({ theme: opt.value })}
-                        style={[
-                          styles.optionRow,
-                          {
-                            borderColor: selected ? palette.accent : palette.line,
-                            backgroundColor: selected
-                              ? palette.surfaceMuted
-                              : palette.surfaceElevated,
-                          },
-                        ]}
-                      >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <Ionicons name={opt.icon} size={18} color={palette.ink} />
-                          <Text style={{ fontSize: 14.5, fontWeight: '700', color: palette.ink }}>
-                            {opt.label}
-                          </Text>
-                        </View>
-                        <Ionicons
-                          name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                          size={20}
-                          color={selected ? palette.accent : palette.inkMuted}
-                        />
-                      </Pressable>
-                    );
-                  })}
-
-                  <View style={styles.navRow}>
-                    <Pressable
-                      onPress={() => setSetupScreen(9)}
-                      style={[
-                        styles.outlineSmBtn,
-                        { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink }}>Back</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void handleSaveAppearance()}
-                      disabled={busy}
-                      style={[styles.primaryBtn, { flex: 1, marginTop: 0, backgroundColor: palette.accent }]}
-                    >
-                      <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                        {busy ? 'Saving...' : 'Continue →'}
-                      </Text>
-                    </Pressable>
+                  <View style={{ gap: 10 }}>
+                    {(
+                      [
+                        { value: 'light', label: 'Light', icon: 'sunny-outline' },
+                        { value: 'dark', label: 'Dark', icon: 'moon-outline' },
+                        { value: 'system', label: 'System Default', icon: 'phone-portrait-outline' },
+                      ] as const
+                    ).map((opt) => {
+                      const selected = state.settings.theme === opt.value;
+                      return (
+                        <Pressable
+                          key={opt.value}
+                          onPress={() => updateSettings({ theme: opt.value })}
+                          style={[
+                            styles.optionRow,
+                            {
+                              borderColor: selected ? palette.accent : palette.line,
+                              backgroundColor: selected
+                                ? palette.surfaceMuted
+                                : palette.surfaceElevated,
+                            },
+                          ]}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                            <Ionicons name={opt.icon} size={20} color={palette.ink} />
+                            <Text style={{ fontSize: 15, fontWeight: '700', color: palette.ink }}>
+                              {opt.label}
+                            </Text>
+                          </View>
+                          <Ionicons
+                            name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                            size={22}
+                            color={selected ? palette.accent : palette.inkMuted}
+                          />
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 </View>
-              )}
 
-              {/* ==================== SCREEN 11: REMINDER PREFERENCES ==================== */}
-              {activeScreen === 11 && (
-                <View style={styles.formBlock}>
+                <View style={styles.bottomActions}>
+                  <Pressable
+                    onPress={() => void handleSaveAppearance()}
+                    disabled={busy}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                  >
+                    <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                      {busy ? 'Saving...' : 'Continue'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+
+            {/* ==================== SCREEN 11: REMINDER PREFERENCES ==================== */}
+            {activeScreen === 11 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.formStage}>
                   <View style={styles.centerHeader}>
                     <View
                       style={[
-                        styles.emblemCircle,
+                        styles.emblemCircleLg,
                         { borderColor: palette.lineStrong, backgroundColor: palette.surfaceMuted },
                       ]}
                     >
-                      <Ionicons name="notifications-outline" size={26} color={palette.ink} />
+                      <Ionicons name="notifications-outline" size={32} color={palette.ink} />
                     </View>
-                    <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                    <Text style={[styles.heroTitle, { color: palette.ink }]}>
                       Set up your reminders.
                     </Text>
-                    <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                    <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                       Never miss what matters.
                     </Text>
                   </View>
 
-                  <View style={styles.toggleRow}>
-                    <View style={styles.flex}>
-                      <Text style={[styles.toggleTitle, { color: palette.ink }]}>
-                        Scheduled Reminders
-                      </Text>
-                      <Text style={[styles.toggleSub, { color: palette.inkMuted }]}>
-                        Events, tasks, and LIFE PULSE alerts
-                      </Text>
+                  <View
+                    style={[
+                      styles.toggleGroup,
+                      { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+                    ]}
+                  >
+                    <View style={[styles.toggleRow, { borderBottomColor: palette.line, borderBottomWidth: 1 }]}>
+                      <View style={styles.flex}>
+                        <Text style={[styles.toggleTitle, { color: palette.ink }]}>
+                          Scheduled Reminders
+                        </Text>
+                        <Text style={[styles.toggleSub, { color: palette.inkMuted }]}>
+                          Events, tasks, and LIFE PULSE alerts
+                        </Text>
+                      </View>
+                      <Switch
+                        value={inAppEnabled}
+                        onValueChange={setInAppEnabled}
+                        trackColor={{ false: palette.lineStrong, true: palette.accent }}
+                        thumbColor={palette.accentForeground}
+                      />
                     </View>
-                    <Switch value={inAppEnabled} onValueChange={setInAppEnabled} />
-                  </View>
 
-                  <View style={styles.toggleRow}>
-                    <View style={styles.flex}>
-                      <Text style={[styles.toggleTitle, { color: palette.ink }]}>
-                        AI Contextual Reminders
-                      </Text>
-                      <Text style={[styles.toggleSub, { color: palette.inkMuted }]}>
-                        Optional approval-gated suggestions
-                      </Text>
+                    <View style={[styles.toggleRow, { borderBottomColor: palette.line, borderBottomWidth: 1 }]}>
+                      <View style={styles.flex}>
+                        <Text style={[styles.toggleTitle, { color: palette.ink }]}>
+                          AI Contextual Reminders
+                        </Text>
+                        <Text style={[styles.toggleSub, { color: palette.inkMuted }]}>
+                          Optional approval-gated suggestions
+                        </Text>
+                      </View>
+                      <Switch
+                        value={aiEnabled}
+                        onValueChange={setAiEnabled}
+                        trackColor={{ false: palette.lineStrong, true: palette.accent }}
+                        thumbColor={palette.accentForeground}
+                      />
                     </View>
-                    <Switch value={aiEnabled} onValueChange={setAiEnabled} />
-                  </View>
 
-                  <View style={styles.toggleRow}>
-                    <View style={styles.flex}>
-                      <Text style={[styles.toggleTitle, { color: palette.ink }]}>Quiet Hours</Text>
-                      <Text style={[styles.toggleSub, { color: palette.inkMuted }]}>
-                        Pause notifications overnight ({quietStart} – {quietEnd})
-                      </Text>
+                    <View style={styles.toggleRow}>
+                      <View style={styles.flex}>
+                        <Text style={[styles.toggleTitle, { color: palette.ink }]}>Quiet Hours</Text>
+                        <Text style={[styles.toggleSub, { color: palette.inkMuted }]}>
+                          Pause notifications overnight ({quietStart} – {quietEnd})
+                        </Text>
+                      </View>
+                      <Switch
+                        value={quietHours}
+                        onValueChange={setQuietHours}
+                        trackColor={{ false: palette.lineStrong, true: palette.accent }}
+                        thumbColor={palette.accentForeground}
+                      />
                     </View>
-                    <Switch value={quietHours} onValueChange={setQuietHours} />
                   </View>
 
                   {quietHours && (
@@ -1472,89 +1617,84 @@ export function AuthOnboardingScreen() {
                       })}
                     </ScrollView>
                   )}
-
-                  <View style={styles.navRow}>
-                    <Pressable
-                      onPress={() => setSetupScreen(10)}
-                      style={[
-                        styles.outlineSmBtn,
-                        { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink }}>Back</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void handleSaveReminders()}
-                      disabled={busy}
-                      style={[styles.primaryBtn, { flex: 1, marginTop: 0, backgroundColor: palette.accent }]}
-                    >
-                      <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                        {busy ? 'Saving...' : 'Continue →'}
-                      </Text>
-                    </Pressable>
-                  </View>
                 </View>
-              )}
 
-              {/* ==================== SCREEN 12: NOTIFICATION PERMISSION ==================== */}
-              {activeScreen === 12 && (
-                <View style={styles.centerBlock}>
+                <View style={styles.bottomActions}>
+                  <Pressable
+                    onPress={() => void handleSaveReminders()}
+                    disabled={busy}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                  >
+                    <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                      {busy ? 'Saving...' : 'Continue'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+
+            {/* ==================== SCREEN 12: NOTIFICATION PERMISSION ==================== */}
+            {activeScreen === 12 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.heroStage}>
                   <View
                     style={[
-                      styles.emblemCircle,
+                      styles.emblemCircleLg,
                       { borderColor: palette.lineStrong, backgroundColor: palette.surfaceMuted },
                     ]}
                   >
-                    <Ionicons name="phone-portrait-outline" size={28} color={palette.ink} />
+                    <Ionicons name="phone-portrait-outline" size={34} color={palette.ink} />
                   </View>
-                  <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                  <Text style={[styles.heroTitle, { color: palette.ink }]}>
                     Allow Notifications?
                   </Text>
-                  <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                  <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                     Get timely reminders and important updates. Device permission is stored
                     separately from your reminder settings.
                   </Text>
-
-                  <View style={styles.fullWidthStack}>
-                    <Pressable
-                      onPress={() => void handleAllowNotifications()}
-                      disabled={busy}
-                      style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
-                    >
-                      <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                        {busy ? 'Requesting...' : 'Allow'}
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => void handleSkipPermission()}
-                      disabled={busy}
-                      style={{ alignSelf: 'center', paddingVertical: 8 }}
-                    >
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: palette.inkSecondary }}>
-                        Skip for now
-                      </Text>
-                    </Pressable>
-                  </View>
                 </View>
-              )}
 
-              {/* ==================== SCREEN 13: YOUR TIMELINE INTRO ==================== */}
-              {activeScreen === 13 && (
-                <View style={styles.formBlock}>
+                <View style={styles.bottomActions}>
+                  <Pressable
+                    onPress={() => void handleAllowNotifications()}
+                    disabled={busy}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                  >
+                    <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                      {busy ? 'Requesting...' : 'Allow'}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => void handleSkipPermission()}
+                    disabled={busy}
+                    style={styles.textLinkBtn}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: palette.inkSecondary }}>
+                      Skip for now
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+
+            {/* ==================== SCREEN 13: YOUR TIMELINE INTRO ==================== */}
+            {activeScreen === 13 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.formStage}>
                   <View style={styles.centerHeader}>
                     <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>
                       EXAMPLE PREVIEW · NOT SAVED
                     </Text>
-                    <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                    <Text style={[styles.heroTitle, { color: palette.ink }]}>
                       Your timeline.
                     </Text>
-                    <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                    <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                       See your past, present, and future in one place.
                     </Text>
                   </View>
 
-                  <View style={{ gap: 8 }}>
+                  <View style={{ gap: 10 }}>
                     {EXAMPLE_TIMELINE_PREVIEW.map((item) => (
                       <View
                         key={item.title}
@@ -1563,115 +1703,117 @@ export function AuthOnboardingScreen() {
                           { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
                         ]}
                       >
-                        <Text style={{ fontFamily: MONO_FONT, fontSize: 10, color: palette.inkMuted }}>
+                        <Text style={{ fontFamily: MONO_FONT, fontSize: 10.5, color: palette.inkMuted }}>
                           {item.horizon} · {item.time}
                         </Text>
-                        <Text style={{ fontSize: 14, fontWeight: '700', color: palette.ink }}>
+                        <Text style={{ fontSize: 15, fontWeight: '700', color: palette.ink }}>
                           {item.title}
                         </Text>
-                        <Text style={{ fontSize: 12, color: palette.inkSecondary }}>{item.note}</Text>
+                        <Text style={{ fontSize: 13, color: palette.inkSecondary }}>{item.note}</Text>
                       </View>
                     ))}
                   </View>
-
-                  <View style={styles.navRow}>
-                    <Pressable
-                      onPress={() => void handleAdvanceSetup('intro_timeline', 15, true)}
-                      style={[
-                        styles.outlineSmBtn,
-                        { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: palette.inkSecondary }}>
-                        Skip tour
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void handleAdvanceSetup('intro_timeline', 14, false)}
-                      disabled={busy}
-                      style={[styles.primaryBtn, { flex: 1, marginTop: 0, backgroundColor: palette.accent }]}
-                    >
-                      <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                        Continue →
-                      </Text>
-                    </Pressable>
-                  </View>
                 </View>
-              )}
 
-              {/* ==================== SCREEN 14: QUICK CAPTURE INTRO ==================== */}
-              {activeScreen === 14 && (
-                <View style={styles.formBlock}>
+                <View style={styles.bottomActions}>
+                  <Pressable
+                    onPress={() => void handleAdvanceSetup('intro_timeline', 14, false)}
+                    disabled={busy}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                  >
+                    <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                      Continue
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => void handleAdvanceSetup('intro_timeline', 15, true)}
+                    style={styles.textLinkBtn}
+                  >
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: palette.inkSecondary }}>
+                      Skip tour
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+
+            {/* ==================== SCREEN 14: QUICK CAPTURE INTRO ==================== */}
+            {activeScreen === 14 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.formStage}>
                   <View style={styles.centerHeader}>
-                    <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                    <Text style={[styles.heroTitle, { color: palette.ink }]}>
                       Quick Capture.
                     </Text>
-                    <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                    <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                       Save anything, anytime with one tap.
                     </Text>
                   </View>
 
-                  {(
-                    [
-                      { icon: 'document-text-outline', title: 'Text', desc: 'Notes, plans, tags, and drafts' },
-                      { icon: 'image-outline', title: 'Photo', desc: 'Private images with signed URLs' },
-                      { icon: 'mic-outline', title: 'Voice', desc: 'Original audio preserved privately' },
-                    ] as const
-                  ).map((row) => (
-                    <View
-                      key={row.title}
-                      style={[
-                        styles.previewCard,
-                        {
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 12,
-                          borderColor: palette.line,
-                          backgroundColor: palette.surfaceElevated,
-                        },
-                      ]}
-                    >
-                      <Ionicons name={row.icon} size={20} color={palette.ink} />
-                      <View style={styles.flex}>
-                        <Text style={{ fontSize: 14, fontWeight: '700', color: palette.ink }}>
-                          {row.title}
-                        </Text>
-                        <Text style={{ fontSize: 12, color: palette.inkSecondary }}>{row.desc}</Text>
+                  <View style={{ gap: 10 }}>
+                    {(
+                      [
+                        { icon: 'document-text-outline', title: 'Text', desc: 'Notes, plans, tags, and drafts' },
+                        { icon: 'image-outline', title: 'Photo', desc: 'Private images with signed URLs' },
+                        { icon: 'mic-outline', title: 'Voice', desc: 'Original audio preserved privately' },
+                      ] as const
+                    ).map((row) => (
+                      <View
+                        key={row.title}
+                        style={[
+                          styles.previewCard,
+                          {
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 14,
+                            borderColor: palette.line,
+                            backgroundColor: palette.surfaceElevated,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.featureIconBadge,
+                            { backgroundColor: palette.surfaceMuted, borderColor: palette.line },
+                          ]}
+                        >
+                          <Ionicons name={row.icon} size={20} color={palette.ink} />
+                        </View>
+                        <View style={styles.flex}>
+                          <Text style={{ fontSize: 15, fontWeight: '700', color: palette.ink }}>
+                            {row.title}
+                          </Text>
+                          <Text style={{ fontSize: 13, color: palette.inkSecondary }}>{row.desc}</Text>
+                        </View>
                       </View>
-                    </View>
-                  ))}
-
-                  <View style={styles.navRow}>
-                    <Pressable
-                      onPress={() => setSetupScreen(13)}
-                      style={[
-                        styles.outlineSmBtn,
-                        { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink }}>Back</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void handleAdvanceSetup('intro_capture', 15, false)}
-                      disabled={busy}
-                      style={[styles.primaryBtn, { flex: 1, marginTop: 0, backgroundColor: palette.accent }]}
-                    >
-                      <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                        Continue →
-                      </Text>
-                    </Pressable>
+                    ))}
                   </View>
                 </View>
-              )}
 
-              {/* ==================== SCREEN 15: FIRST MEMORY (REAL OPTIONAL CAPTURE) ==================== */}
-              {activeScreen === 15 && (
-                <View style={styles.formBlock}>
+                <View style={styles.bottomActions}>
+                  <Pressable
+                    onPress={() => void handleAdvanceSetup('intro_capture', 15, false)}
+                    disabled={busy}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                  >
+                    <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                      Continue
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+
+            {/* ==================== SCREEN 15: FIRST MEMORY (REAL OPTIONAL CAPTURE) ==================== */}
+            {activeScreen === 15 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.formStage}>
                   <View style={styles.centerHeader}>
-                    <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                    <Text style={[styles.heroTitle, { color: palette.ink }]}>
                       What would you like LIFELOG to remember?
                     </Text>
-                    <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                    <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                       Add your first memory (optional).
                     </Text>
                   </View>
@@ -1685,13 +1827,13 @@ export function AuthOnboardingScreen() {
                           { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
                         ]}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <Ionicons name="create-outline" size={18} color={palette.ink} />
-                          <Text style={{ fontSize: 14, fontWeight: '700', color: palette.ink }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                          <Ionicons name="create-outline" size={20} color={palette.ink} />
+                          <Text style={{ fontSize: 15, fontWeight: '700', color: palette.ink }}>
                             Write something
                           </Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={16} color={palette.inkMuted} />
+                        <Ionicons name="chevron-forward" size={18} color={palette.inkMuted} />
                       </Pressable>
 
                       <Pressable
@@ -1701,13 +1843,13 @@ export function AuthOnboardingScreen() {
                           { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
                         ]}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <Ionicons name="image-outline" size={18} color={palette.ink} />
-                          <Text style={{ fontSize: 14, fontWeight: '700', color: palette.ink }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                          <Ionicons name="image-outline" size={20} color={palette.ink} />
+                          <Text style={{ fontSize: 15, fontWeight: '700', color: palette.ink }}>
                             Add a photo
                           </Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={16} color={palette.inkMuted} />
+                        <Ionicons name="chevron-forward" size={18} color={palette.inkMuted} />
                       </Pressable>
 
                       <Pressable
@@ -1717,17 +1859,17 @@ export function AuthOnboardingScreen() {
                           { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
                         ]}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <Ionicons name="mic-outline" size={18} color={palette.ink} />
-                          <Text style={{ fontSize: 14, fontWeight: '700', color: palette.ink }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                          <Ionicons name="mic-outline" size={20} color={palette.ink} />
+                          <Text style={{ fontSize: 15, fontWeight: '700', color: palette.ink }}>
                             Record a voice note
                           </Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={16} color={palette.inkMuted} />
+                        <Ionicons name="chevron-forward" size={18} color={palette.inkMuted} />
                       </Pressable>
                     </View>
                   ) : (
-                    <View style={{ gap: 10 }}>
+                    <View style={{ gap: 12 }}>
                       {recorderState.isRecording && (
                         <Pressable
                           onPress={() => void handleToggleVoiceRecord()}
@@ -1777,7 +1919,7 @@ export function AuthOnboardingScreen() {
                         style={[
                           styles.input,
                           {
-                            minHeight: 74,
+                            minHeight: 96,
                             textAlignVertical: 'top',
                             backgroundColor: palette.surfaceElevated,
                             borderColor: palette.line,
@@ -1787,55 +1929,61 @@ export function AuthOnboardingScreen() {
                       />
 
                       <Pressable
-                        onPress={() => void handleSaveFirstMemory()}
-                        disabled={busy || recorderState.isRecording}
-                        style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
-                      >
-                        {busy ? (
-                          <ActivityIndicator color={palette.accentForeground} />
-                        ) : (
-                          <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
-                            Save first memory &amp; continue
-                          </Text>
-                        )}
-                      </Pressable>
-
-                      <Pressable
                         onPress={() => {
                           setMemoryMode('choose');
                           setMemoryAttachment(null);
                         }}
                         style={{ alignSelf: 'center', paddingVertical: 4 }}
                       >
-                        <Text style={{ fontSize: 12, fontWeight: '600', color: palette.inkMuted }}>
+                        <Text style={{ fontSize: 12.5, fontWeight: '600', color: palette.inkMuted }}>
                           Choose another capture method
                         </Text>
                       </Pressable>
                     </View>
                   )}
+                </View>
+
+                <View style={styles.bottomActions}>
+                  {memoryMode !== 'choose' && (
+                    <Pressable
+                      onPress={() => void handleSaveFirstMemory()}
+                      disabled={busy || recorderState.isRecording}
+                      style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+                    >
+                      {busy ? (
+                        <ActivityIndicator color={palette.accentForeground} />
+                      ) : (
+                        <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
+                          Save first memory &amp; continue
+                        </Text>
+                      )}
+                    </Pressable>
+                  )}
 
                   <Pressable
                     onPress={() => void handleAdvanceSetup('first_memory', 16, true)}
                     disabled={busy || recorderState.isRecording}
-                    style={{ alignSelf: 'center', paddingVertical: 6 }}
+                    style={styles.textLinkBtn}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: palette.inkSecondary }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: palette.inkSecondary }}>
                       Skip for now
                     </Text>
                   </Pressable>
                 </View>
-              )}
+              </View>
+            )}
 
-              {/* ==================== SCREEN 16: ONBOARDING COMPLETE ==================== */}
-              {activeScreen === 16 && (
-                <View style={styles.centerBlock}>
-                  <View style={[styles.heroCircle, { backgroundColor: palette.accent }]}>
-                    <Ionicons name="checkmark" size={34} color={palette.accentForeground} />
+            {/* ==================== SCREEN 16: ONBOARDING COMPLETE ==================== */}
+            {activeScreen === 16 && (
+              <View style={styles.fullScreenStep}>
+                <View style={styles.heroStage}>
+                  <View style={[styles.welcomeCircle, { backgroundColor: palette.accent }]}>
+                    <Ionicons name="checkmark" size={42} color={palette.accentForeground} />
                   </View>
-                  <Text style={[styles.centerHeading, { color: palette.ink }]}>
+                  <Text style={[styles.heroTitle, { color: palette.ink }]}>
                     Welcome to LIFELOG!
                   </Text>
-                  <Text style={[styles.centerSub, { color: palette.inkSecondary }]}>
+                  <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                     Your personal space is ready.
                   </Text>
 
@@ -1844,39 +1992,52 @@ export function AuthOnboardingScreen() {
                       styles.previewCard,
                       {
                         width: '100%',
-                        gap: 6,
+                        marginTop: 14,
+                        gap: 8,
                         borderColor: palette.line,
                         backgroundColor: palette.surfaceElevated,
                       },
                     ]}
                   >
-                    <Text style={{ fontSize: 12, color: palette.inkSecondary }}>
-                      Profile: <Text style={{ fontWeight: '700', color: palette.ink }}>{displayName || state.profile.displayName}</Text>
+                    <Text style={{ fontSize: 13, color: palette.inkSecondary }}>
+                      Profile:{' '}
+                      <Text style={{ fontWeight: '700', color: palette.ink }}>
+                        {displayName || state.profile.displayName}
+                      </Text>
                     </Text>
-                    <Text style={{ fontSize: 12, color: palette.inkSecondary }}>
-                      Timezone: <Text style={{ fontFamily: MONO_FONT, color: palette.ink }}>{timezone}</Text>
+                    <Text style={{ fontSize: 13, color: palette.inkSecondary }}>
+                      Timezone:{' '}
+                      <Text style={{ fontFamily: MONO_FONT, color: palette.ink }}>{timezone}</Text>
                     </Text>
-                    <Text style={{ fontSize: 12, color: palette.inkSecondary }}>
-                      Theme: <Text style={{ fontWeight: '700', color: palette.ink }}>{state.settings.theme}</Text>
+                    <Text style={{ fontSize: 13, color: palette.inkSecondary }}>
+                      Theme:{' '}
+                      <Text style={{ fontWeight: '700', color: palette.ink }}>
+                        {state.settings.theme}
+                      </Text>
                     </Text>
                     {savedMemoryTitle && (
-                      <Text style={{ fontSize: 12, color: palette.inkSecondary }}>
-                        First memory: <Text style={{ fontWeight: '700', color: palette.ink }}>{savedMemoryTitle}</Text>
+                      <Text style={{ fontSize: 13, color: palette.inkSecondary }}>
+                        First memory:{' '}
+                        <Text style={{ fontWeight: '700', color: palette.ink }}>
+                          {savedMemoryTitle}
+                        </Text>
                       </Text>
                     )}
                   </View>
+                </View>
 
+                <View style={styles.bottomActions}>
                   <Pressable
                     onPress={handleEnterLifelog}
-                    style={[styles.primaryBtn, { width: '100%', backgroundColor: palette.accent }]}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
                   >
                     <Text style={[styles.primaryBtnText, { color: palette.accentForeground }]}>
                       Enter LIFELOG →
                     </Text>
                   </Pressable>
                 </View>
-              )}
-            </GlassSurface>
+              </View>
+            )}
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -1887,136 +2048,270 @@ export function AuthOnboardingScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
-  scroll: { padding: 20, paddingBottom: 48, gap: 16 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  brandMark: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
+  topBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2.5,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 8,
+    minHeight: 52,
   },
-  brandDot: { width: 5, height: 5, borderRadius: 2.5 },
-  brandRail: { width: 2.5, height: 11, borderRadius: 1.5 },
-  brandTitle: { fontSize: 15, fontWeight: '800', letterSpacing: 1.2 },
-  brandSub: { fontFamily: MONO_FONT, fontSize: 9.5, fontWeight: '600', letterSpacing: 0.9 },
-  themePill: { flexDirection: 'row', padding: 3, gap: 2 },
-  themeBtn: { padding: 6, borderRadius: 7 },
-  progressTrack: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 2 },
-  cardBody: { padding: 20, gap: 14 },
-  alertBox: { borderWidth: 1, borderRadius: 8, padding: 11 },
-  alertText: { fontSize: 12.5, fontWeight: '600', lineHeight: 18 },
-  centerBlock: { alignItems: 'center', gap: 12, paddingVertical: 8 },
-  centerHeader: { alignItems: 'center', gap: 8, marginBottom: 4 },
-  heroCircle: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emblemCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+  topBarLeft: { minWidth: 80, alignItems: 'flex-start' },
+  topBarCenter: { flex: 1, alignItems: 'center' },
+  topBarRight: { minWidth: 80, alignItems: 'flex-end' },
+  topSpacer: { width: 36, height: 36 },
+  iconCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarWrap: { position: 'relative', width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
-  avatarImg: { width: 68, height: 68, borderRadius: 34 },
+  stepCounter: {
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  topActionText: { fontSize: 14, fontWeight: '700' },
+  themePill: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 3,
+    gap: 2,
+  },
+  themeBtn: { paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8 },
+  progressTrack: { height: 3, width: '100%', overflow: 'hidden' },
+  progressFill: { height: '100%' },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 24,
+  },
+  fullScreenStep: {
+    flex: 1,
+    justifyContent: 'space-between',
+    gap: 24,
+  },
+  heroStage: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingVertical: 16,
+  },
+  formStage: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 16,
+    paddingVertical: 8,
+  },
+  bottomActions: {
+    width: '100%',
+    gap: 10,
+    paddingTop: 8,
+  },
+  alertBox: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 12 },
+  alertText: { fontSize: 13, fontWeight: '600', lineHeight: 19 },
+  welcomeCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  welcomeWordmark: {
+    fontSize: 22,
+    fontWeight: '900',
+    letterSpacing: 3,
+    marginBottom: 6,
+  },
+  emblemCircleLg: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  introVisualFrame: {
+    width: '100%',
+    maxWidth: 280,
+    minHeight: 156,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+    marginBottom: 10,
+  },
+  visualTimeline: { alignItems: 'center', gap: 14 },
+  visualBars: { alignItems: 'center', gap: 6 },
+  visualBarLg: { width: 120, height: 6, borderRadius: 3 },
+  visualBarSm: { width: 76, height: 5, borderRadius: 2.5, opacity: 0.45 },
+  visualCaptureRow: { flexDirection: 'row', gap: 10 },
+  visualCaptureTile: {
+    width: 72,
+    height: 78,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  visualCaptureLabel: { fontFamily: MONO_FONT, fontSize: 10.5, fontWeight: '700' },
+  visualPromptPill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  visualPromptText: { fontFamily: MONO_FONT, fontSize: 10.5, fontWeight: '700' },
+  introFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+  },
+  introNextBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 14,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+  },
+  centerHeader: { alignItems: 'center', gap: 8, marginBottom: 8 },
+  screenHeaderLeft: { gap: 6, marginBottom: 6 },
+  screenTitleLeft: { fontSize: 26, fontWeight: '800', letterSpacing: -0.6 },
+  screenSubLeft: { fontSize: 14.5, lineHeight: 21 },
+  avatarWrap: {
+    position: 'relative',
+    width: 84,
+    height: 84,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  avatarImg: { width: 80, height: 80, borderRadius: 40 },
   avatarBadge: {
     position: 'absolute',
     right: 0,
     bottom: 0,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  eyebrow: { fontFamily: MONO_FONT, fontSize: 10.5, fontWeight: '700', letterSpacing: 1.2 },
-  centerHeading: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5, textAlign: 'center' },
-  centerSub: { fontSize: 13.5, lineHeight: 20, textAlign: 'center', maxWidth: 290 },
-  fullWidthStack: { width: '100%', gap: 10, marginTop: 6 },
-  dotsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: 4 },
-  dot: { height: 6, borderRadius: 3 },
-  navRow: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%', marginTop: 4 },
-  formBlock: { gap: 14 },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  heading: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4 },
-  subtext: { fontSize: 13, lineHeight: 19, marginTop: 2 },
-  segment: { flexDirection: 'row', borderRadius: 10, padding: 3 },
-  segmentBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 7 },
-  segmentText: { fontSize: 12.5, fontWeight: '700' },
-  field: { gap: 6 },
+  eyebrow: { fontFamily: MONO_FONT, fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
+  heroTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    textAlign: 'center',
+  },
+  heroSub: {
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+    maxWidth: 310,
+  },
+  dotsRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dot: { height: 7, borderRadius: 3.5 },
+  segment: { flexDirection: 'row', borderRadius: 12, padding: 4 },
+  segmentBtn: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 8 },
+  segmentText: { fontSize: 13, fontWeight: '700' },
+  field: { gap: 7 },
   label: {
     fontFamily: MONO_FONT,
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
   },
   input: {
     borderWidth: 1,
-    borderRadius: 9,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    fontSize: 14.5,
+    borderRadius: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    fontSize: 15,
   },
   passwordWrap: { position: 'relative' },
-  passwordInput: { paddingRight: 42 },
-  eyeBtn: { position: 'absolute', right: 12, top: 12 },
-  emailPill: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
+  passwordInput: { paddingRight: 46 },
+  eyeBtn: { position: 'absolute', right: 14, top: 14 },
+  emailPill: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 9 },
   summaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   chipRow: { gap: 8, paddingVertical: 2 },
-  chip: { borderWidth: 1, borderRadius: 7, paddingHorizontal: 11, paddingVertical: 7 },
-  chipText: { fontFamily: MONO_FONT, fontSize: 11, fontWeight: '600' },
+  chip: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 },
+  chipText: { fontFamily: MONO_FONT, fontSize: 11.5, fontWeight: '600' },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderRadius: 11,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
   },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
-  toggleTitle: { fontSize: 14, fontWeight: '700' },
-  toggleSub: { fontSize: 12, marginTop: 1 },
-  previewCard: { borderWidth: 1, borderRadius: 11, padding: 12, gap: 3 },
-  memoryPhoto: { width: '100%', height: 150, borderRadius: 10 },
-  primaryBtn: {
-    borderRadius: 10,
-    paddingVertical: 13,
+  toggleGroup: {
+    borderWidth: 1,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  toggleTitle: { fontSize: 14.5, fontWeight: '700' },
+  toggleSub: { fontSize: 12.5, marginTop: 2 },
+  previewCard: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 4 },
+  featureIconBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 4,
   },
-  primaryBtnText: { fontSize: 14.5, fontWeight: '700' },
+  memoryPhoto: { width: '100%', height: 170, borderRadius: 12 },
+  primaryBtn: {
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnText: { fontSize: 15.5, fontWeight: '700' },
   secondaryBtn: {
     borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 12,
+    borderRadius: 14,
+    paddingVertical: 15,
     alignItems: 'center',
   },
-  secondaryBtnText: { fontSize: 13.5, fontWeight: '700' },
-  outlineSmBtn: {
+  ghostBtn: {
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    borderRadius: 14,
+    paddingVertical: 15,
     alignItems: 'center',
   },
+  secondaryBtnText: { fontSize: 15, fontWeight: '700' },
+  textLinkBtn: { alignSelf: 'center', paddingVertical: 10 },
 });
