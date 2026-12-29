@@ -14,9 +14,9 @@ import {
   Plus,
   Settings,
 } from 'lucide-react';
-import { LifeLogMark } from '@/components/brand/lifelog-logo';
 import { DailyReflectionModal } from '@/components/capture/daily-reflection-modal';
 import { QuickCaptureModal } from '@/components/capture/quick-capture-modal';
+import { LifelogMark } from '@/components/brand/lifelog-logo';
 import { NotificationCenter } from '@/components/layout/notification-center';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { ToastViewport } from '@/components/layout/toast-viewport';
@@ -76,7 +76,7 @@ export function AppShell({ children }: AppShellProps) {
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <Link href="/home" className="flex items-center gap-2.5 focus-visible:rounded-md">
-            <LifeLogMark className="size-8" />
+            <LifelogMark className="size-8" />
             <div>
               <p className="text-sm font-semibold tracking-wider text-ink">LIFELOG</p>
               <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
@@ -170,7 +170,7 @@ export function AppShell({ children }: AppShellProps) {
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/95 backdrop-blur-xs px-4 py-3 lg:px-8">
           <div className="flex items-center gap-2.5 lg:hidden">
             <Link href="/home" className="flex items-center gap-2">
-              <LifeLogMark className="size-7" />
+              <LifelogMark className="size-7" />
               <span className="text-sm font-semibold tracking-tight text-ink">LIFELOG</span>
             </Link>
           </div>

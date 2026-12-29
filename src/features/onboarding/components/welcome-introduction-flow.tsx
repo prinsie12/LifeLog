@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
-import { LifeLogFullLogo } from '@/components/brand/lifelog-logo';
+import { LifelogLogo } from '@/components/brand/lifelog-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { Button } from '@/components/ui/button';
 import {
@@ -155,7 +155,7 @@ export function WelcomeIntroductionFlow({
               />
 
               <div className="relative z-10 mx-auto flex max-w-md flex-col items-center text-center space-y-7">
-                <LifeLogFullLogo alt="LIFELOG" />
+                <LifelogLogo className="h-28 sm:h-32" />
 
                 <div className="space-y-2.5">
                   <h1

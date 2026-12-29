@@ -164,9 +164,9 @@ function LifelogShell() {
               <Pressable onPress={() => setActiveTab('home')} style={styles.brandGroup}>
                 <Image
                   source={palette.mode === 'dark' ? LIFELOG_MARK_DARK : LIFELOG_MARK_LIGHT}
-                  accessibilityLabel="LIFELOG"
-                  resizeMode="contain"
                   style={styles.brandLogoImg}
+                  resizeMode="contain"
+                  accessibilityLabel="LIFELOG"
                 />
                 <View>
                   <Text style={[styles.brandTitle, { color: palette.ink }]}>LIFELOG</Text>

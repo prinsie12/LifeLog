@@ -1,13 +1,13 @@
 import * as React from 'react';
 import { Bell, Check, Globe, Moon, Smartphone, UserRound } from 'lucide-react';
-import { LifeLogMark } from '@/components/brand/lifelog-logo';
+import { LifelogMark } from '@/components/brand/lifelog-logo';
 import { cn } from '@/lib/utilities/cn';
 
 /**
- * Official LIFELOG emblem (theme-aware light & dark mark).
+ * LIFELOG Brand Emblem (adaptive light/dark transparent mark).
  */
 export function LifeLogClockEmblem({ className }: { className?: string }) {
-  return <LifeLogMark className={cn('size-14', className)} />;
+  return <LifelogMark className={cn('size-14', className)} />;
 }
 
 /** Screen 02: Personal Timeline architectural monochrome illustration */

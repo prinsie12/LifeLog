@@ -1,6 +1,10 @@
 import Link from 'next/link';
-import { LifeLogMark } from '@/components/brand/lifelog-logo';
+import { LifelogMark } from '@/components/brand/lifelog-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+
+function LifeLogMark() {
+  return <LifelogMark className="size-6" />;
+}
 
 export default function AuthLayout({
   children,
@@ -31,8 +35,8 @@ export default function AuthLayout({
             href="/"
             className="inline-flex items-center gap-2 focus-visible:rounded-md"
           >
-            <LifeLogMark className="size-6" />
-            <span className="text-base font-bold tracking-tight text-ink">LIFELOG</span>
+            <LifeLogMark />
+            <span className="text-base font-bold tracking-tight text-ink">lifelog</span>
           </Link>
         </div>
 
@@ -74,8 +78,8 @@ export default function AuthLayout({
             href="/"
             className="inline-flex items-center gap-2 lg:hidden focus-visible:rounded-md"
           >
-            <LifeLogMark className="size-6" />
-            <span className="text-sm font-bold tracking-tight text-ink">LIFELOG</span>
+            <LifeLogMark />
+            <span className="text-sm font-bold tracking-tight text-ink">lifelog</span>
           </Link>
           <ThemeToggle />
         </header>

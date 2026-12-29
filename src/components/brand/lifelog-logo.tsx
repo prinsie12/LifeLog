@@ -1,53 +1,63 @@
 import { cn } from '@/lib/utilities/cn';
 
 /**
- * LIFELOG icon mark — swaps cleanly between light and dark mode via CSS
- * with zero client JS or hydration flash.
+ * LIFELOG Brand Mark (emblem only) — swaps seamlessly between light and dark
+ * transparent PNGs via CSS so SSR and initial hydration have zero theme flash.
  */
-export function LifeLogMark({
+export function LifelogMark({
   className,
-  alt = '',
+  decorative = true,
 }: {
   className?: string;
-  alt?: string;
+  decorative?: boolean;
 }) {
-  const isDecorative = alt === '';
   return (
-    <span className={cn('relative inline-flex shrink-0 items-center justify-center', className)}>
+    <span
+      className={cn('relative inline-flex shrink-0 items-center justify-center', className)}
+      aria-hidden={decorative ? true : undefined}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/icons/lifelog-mark.png"
-        alt={alt}
-        aria-hidden={isDecorative || undefined}
-        className="h-full w-full object-contain dark:hidden"
+        alt={decorative ? '' : 'LIFELOG'}
+        className="size-full object-contain block dark:hidden"
+        draggable={false}
       />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/icons/lifelog-mark-dark.png"
-        alt={alt}
-        aria-hidden={isDecorative || undefined}
-        className="hidden h-full w-full object-contain dark:block"
+        alt={decorative ? '' : 'LIFELOG'}
+        className="size-full object-contain hidden dark:block"
+        draggable={false}
       />
     </span>
   );
 }
 
 /**
- * LIFELOG vertical hero lockup (high-res icon mark + crisp wordmark).
+ * LIFELOG Full Lockup (emblem + wordmark) — swaps cleanly between light and dark modes.
  */
-export function LifeLogFullLogo({
+export function LifelogLogo({
   className,
-  alt = 'LIFELOG',
 }: {
   className?: string;
-  alt?: string;
 }) {
   return (
-    <span className={cn('inline-flex flex-col items-center gap-3', className)}>
-      <LifeLogMark className="size-24 sm:size-28" alt={alt} />
-      <span className="text-xl sm:text-2xl font-extrabold tracking-[0.22em] text-ink">
-        LIFELOG
-      </span>
+    <span className={cn('relative inline-flex shrink-0 items-center justify-center', className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/icons/lifelog-logo.png"
+        alt="LIFELOG"
+        className="h-full w-auto object-contain block dark:hidden"
+        draggable={false}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/icons/lifelog-logo-dark.png"
+        alt="LIFELOG"
+        className="h-full w-auto object-contain hidden dark:block"
+        draggable={false}
+      />
     </span>
   );
 }
