@@ -82,6 +82,7 @@ export function TimelineScreen() {
   >('all');
   const [draftsOnly, setDraftsOnly] = React.useState(false);
   const [showArchived, setShowArchived] = React.useState(false);
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [rescheduleTarget, setRescheduleTarget] = React.useState<TimelineEntryItem | null>(null);
   const [ftsState, setFtsState] = React.useState<{
     query: string;
@@ -163,60 +164,89 @@ export function TimelineScreen() {
       ),
     }));
 
+  const activeFilterCount =
+    (trimmedSearch ? 1 : 0) +
+    (typeFilter !== 'all' ? 1 : 0) +
+    (statusFilter !== 'all' ? 1 : 0) +
+    (draftsOnly ? 1 : 0) +
+    (showArchived ? 1 : 0);
+
+  const clearAllFilters = () => {
+    setSearch('');
+    setTypeFilter('all');
+    setStatusFilter('all');
+    setDraftsOnly(false);
+    setShowArchived(false);
+  };
+
   const handleReschedulePrompt = (entry: TimelineEntryItem) => {
     setRescheduleTarget(entry);
   };
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-      <View style={styles.headerRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>01 — LIVING TIMELINE</Text>
-          <Text style={[styles.heading, { color: palette.ink }]}>Past · Present · Future</Text>
+      {/* Row 1: Clean Granularity Switcher + Compact Search/Filter Toggle */}
+      <View style={styles.toolbarRow}>
+        <View style={[styles.segment, { backgroundColor: palette.surfaceMuted }]}>
+          {VIEW_MODES.map((m) => {
+            const active = viewMode === m.value;
+            return (
+              <Pressable
+                key={m.value}
+                onPress={() => setViewMode(m.value)}
+                style={[
+                  styles.segmentBtn,
+                  active && { backgroundColor: palette.surfaceElevated },
+                ]}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: active ? '700' : '500',
+                    color: active ? palette.ink : palette.inkMuted,
+                  }}
+                >
+                  {m.value === 'all' ? 'All' : m.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
-        <Pressable onPress={() => setAnchorKey(todayKey)}>
-          <GlassSurface palette={palette} radius={8} contentStyle={styles.todayBtnInner}>
-            <Ionicons name="locate" size={13} color={palette.ink} />
-            <Text style={{ fontFamily: MONO_FONT, fontSize: 11, fontWeight: '700', color: palette.ink }}>
-              TODAY
-            </Text>
-          </GlassSurface>
+
+        <Pressable
+          onPress={() => setFiltersOpen((v) => !v)}
+          accessibilityLabel="Toggle search and filters"
+          style={[
+            styles.filterToggleBtn,
+            {
+              borderColor:
+                filtersOpen || activeFilterCount > 0 ? palette.accent : palette.line,
+              backgroundColor:
+                filtersOpen || activeFilterCount > 0
+                  ? palette.surfaceMuted
+                  : palette.surface,
+            },
+          ]}
+        >
+          <Ionicons
+            name={filtersOpen ? 'close' : 'options-outline'}
+            size={17}
+            color={palette.ink}
+          />
+          {activeFilterCount > 0 && !filtersOpen && (
+            <View style={[styles.filterBadgeDot, { backgroundColor: palette.accent }]} />
+          )}
         </Pressable>
       </View>
 
-      {/* Zero-style One-Line Capture Bar */}
-      <OneLineCaptureBar />
-
-      {/* Monochrome Granularity Switcher */}
-      <GlassSurface palette={palette} radius={10} contentStyle={styles.segment}>
-        {VIEW_MODES.map((m) => {
-          const active = viewMode === m.value;
-          return (
-            <Pressable
-              key={m.value}
-              onPress={() => setViewMode(m.value)}
-              style={[
-                styles.segmentBtn,
-                active && { backgroundColor: palette.accent },
-              ]}
-            >
-              <Text
-                style={{
-                  fontFamily: MONO_FONT,
-                  fontSize: 11,
-                  fontWeight: '700',
-                  color: active ? palette.accentForeground : palette.inkSecondary,
-                }}
-              >
-                {m.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </GlassSurface>
-
+      {/* Date Range Navigator (only shown for Day / Week / Month / Year) */}
       {viewMode !== 'all' && (
-        <GlassSurface palette={palette} radius={14} contentStyle={styles.navRangeRow}>
+        <View
+          style={[
+            styles.navRangeRow,
+            { borderColor: palette.line, backgroundColor: palette.surface },
+          ]}
+        >
           <Pressable
             onPress={() => setAnchorKey((k) => shiftAnchorKey(k, viewMode, -1))}
             style={styles.navTap}
@@ -224,125 +254,201 @@ export function TimelineScreen() {
             <Ionicons name="chevron-back" size={18} color={palette.ink} />
           </Pressable>
           <Text style={[styles.rangeLabel, { color: palette.ink }]}>{range.label}</Text>
-          <Pressable
-            onPress={() => setAnchorKey((k) => shiftAnchorKey(k, viewMode, 1))}
-            style={styles.navTap}
-          >
-            <Ionicons name="chevron-forward" size={18} color={palette.ink} />
-          </Pressable>
-        </GlassSurface>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {anchorKey !== todayKey && (
+              <Pressable
+                onPress={() => setAnchorKey(todayKey)}
+                style={[styles.todayPill, { backgroundColor: palette.surfaceMuted }]}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', color: palette.ink }}>Today</Text>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => setAnchorKey((k) => shiftAnchorKey(k, viewMode, 1))}
+              style={styles.navTap}
+            >
+              <Ionicons name="chevron-forward" size={18} color={palette.ink} />
+            </Pressable>
+          </View>
+        </View>
       )}
 
-      {/* Search & Archive */}
-      <View style={styles.searchRow}>
-        <GlassSurface palette={palette} radius={14} style={{ flex: 1 }} contentStyle={styles.searchInner}>
-          <Ionicons name="search-outline" size={16} color={palette.inkMuted} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search timeline, #tags..."
-            placeholderTextColor={palette.inkMuted}
-            style={[styles.searchInput, { color: palette.ink }]}
-          />
-        </GlassSurface>
-        <Pressable onPress={() => setShowArchived((v) => !v)}>
-          <GlassSurface
-            palette={palette}
-            radius={14}
-            borderColor={showArchived ? palette.accent : undefined}
-            contentStyle={styles.archiveBtn}
+      {/* Quiet One-Line Capture Bar */}
+      <OneLineCaptureBar />
+
+      {/* Active Filter Summary Pill when panel is collapsed */}
+      {!filtersOpen && activeFilterCount > 0 && (
+        <View
+          style={[
+            styles.activeSummaryRow,
+            { borderColor: palette.line, backgroundColor: palette.surface },
+          ]}
+        >
+          <Text style={{ fontSize: 12.5, color: palette.inkSecondary, flex: 1 }} numberOfLines={1}>
+            {[
+              trimmedSearch ? `"${trimmedSearch}"` : null,
+              typeFilter !== 'all'
+                ? TYPE_FILTERS.find((f) => f.value === typeFilter)?.label
+                : null,
+              statusFilter !== 'all'
+                ? STATUS_FILTERS.find((s) => s.value === statusFilter)?.label
+                : null,
+              draftsOnly ? 'Drafts' : null,
+              showArchived ? 'Archived' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+          <Pressable onPress={clearAllFilters} hitSlop={8}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: palette.ink }}>Clear</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {/* Collapsible Search & Filter Drawer (hidden by default for calm reading) */}
+      {filtersOpen && (
+        <View
+          style={[
+            styles.filterDrawer,
+            { borderColor: palette.line, backgroundColor: palette.surface },
+          ]}
+        >
+          <View
+            style={[
+              styles.searchInner,
+              { borderColor: palette.line, backgroundColor: palette.canvas },
+            ]}
           >
-            <Ionicons
-              name="archive-outline"
-              size={18}
-              color={showArchived ? palette.accent : palette.inkSecondary}
+            <Ionicons name="search-outline" size={16} color={palette.inkMuted} />
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search memories, #tags..."
+              placeholderTextColor={palette.inkMuted}
+              style={[styles.searchInput, { color: palette.ink }]}
             />
-          </GlassSurface>
-        </Pressable>
-      </View>
+            {search.length > 0 && (
+              <Pressable onPress={() => setSearch('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={16} color={palette.inkMuted} />
+              </Pressable>
+            )}
+          </View>
 
-      {/* Monochrome Type Filter Pills (Inversion Contrast) */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-        {TYPE_FILTERS.map((f) => {
-          const active = typeFilter === f.value;
-          return (
-            <Pressable
-              key={f.value}
-              onPress={() => setTypeFilter(f.value)}
-              style={[
-                styles.filterChip,
-                {
-                  borderColor: active ? palette.accent : palette.line,
-                  backgroundColor: active ? palette.accent : palette.surfaceElevated,
-                },
-              ]}
-            >
-              <Text
-                style={{
-                  fontFamily: MONO_FONT,
-                  fontSize: 11,
-                  fontWeight: '700',
-                  color: active ? palette.accentForeground : palette.inkSecondary,
-                }}
-              >
-                {f.label.toUpperCase()}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {TYPE_FILTERS.map((f) => {
+              const active = typeFilter === f.value;
+              return (
+                <Pressable
+                  key={f.value}
+                  onPress={() => setTypeFilter(f.value)}
+                  style={[
+                    styles.filterChip,
+                    {
+                      borderColor: active ? palette.accent : palette.line,
+                      backgroundColor: active ? palette.accent : palette.canvas,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: active ? '700' : '500',
+                      color: active ? palette.accentForeground : palette.inkSecondary,
+                    }}
+                  >
+                    {f.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
 
-      {/* Status Filter + Drafts Only */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-        {STATUS_FILTERS.map((s) => {
-          const active = statusFilter === s.value;
-          return (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {STATUS_FILTERS.map((s) => {
+              const active = statusFilter === s.value;
+              return (
+                <Pressable
+                  key={s.value}
+                  onPress={() => setStatusFilter(s.value)}
+                  style={[
+                    styles.statusChip,
+                    {
+                      borderColor: active ? palette.accent : palette.line,
+                      backgroundColor: active ? palette.accent : palette.canvas,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: active ? '700' : '500',
+                      color: active ? palette.accentForeground : palette.inkSecondary,
+                    }}
+                  >
+                    {s.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
             <Pressable
-              key={s.value}
-              onPress={() => setStatusFilter(s.value)}
+              onPress={() => setDraftsOnly((v) => !v)}
               style={[
                 styles.statusChip,
                 {
-                  borderColor: active ? palette.accent : palette.line,
-                  backgroundColor: active ? palette.accent : palette.surface,
+                  borderColor: draftsOnly ? palette.accent : palette.line,
+                  backgroundColor: draftsOnly ? palette.accent : palette.canvas,
                 },
               ]}
             >
               <Text
                 style={{
-                  fontFamily: MONO_FONT,
-                  fontSize: 10.5,
-                  fontWeight: '700',
-                  color: active ? palette.accentForeground : palette.inkSecondary,
+                  fontSize: 11.5,
+                  fontWeight: draftsOnly ? '700' : '500',
+                  color: draftsOnly ? palette.accentForeground : palette.inkSecondary,
                 }}
               >
-                {s.label}
+                Drafts
               </Text>
             </Pressable>
-          );
-        })}
-        <Pressable
-          onPress={() => setDraftsOnly((v) => !v)}
-          style={[
-            styles.statusChip,
-            {
-              borderColor: draftsOnly ? palette.accent : palette.line,
-              backgroundColor: draftsOnly ? palette.accent : palette.surface,
-            },
-          ]}
-        >
-          <Text
-            style={{
-              fontFamily: MONO_FONT,
-              fontSize: 10.5,
-              fontWeight: '700',
-              color: draftsOnly ? palette.accentForeground : palette.inkSecondary,
-            }}
-          >
-            Drafts only
-          </Text>
-        </Pressable>
-      </ScrollView>
+            <Pressable
+              onPress={() => setShowArchived((v) => !v)}
+              style={[
+                styles.statusChip,
+                {
+                  borderColor: showArchived ? palette.accent : palette.line,
+                  backgroundColor: showArchived ? palette.accent : palette.canvas,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: showArchived ? '700' : '500',
+                  color: showArchived ? palette.accentForeground : palette.inkSecondary,
+                }}
+              >
+                Archived
+              </Text>
+            </Pressable>
+          </ScrollView>
+
+          {activeFilterCount > 0 && (
+            <Pressable onPress={clearAllFilters} style={{ alignSelf: 'flex-end' }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: palette.inkSecondary }}>
+                Reset filters
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
 
       {/* Living Timeline Spine */}
       {groups.length === 0 ? (
@@ -456,53 +562,85 @@ export function TimelineScreen() {
 
 const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 120, gap: 14 },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  eyebrow: { fontFamily: MONO_FONT, fontSize: 10.5, fontWeight: '700', letterSpacing: 1.2 },
-  heading: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginTop: 3 },
-  todayBtnInner: {
+  toolbarRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  segment: {
+    flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    borderRadius: 12,
+    padding: 3,
+    gap: 2,
   },
-  segment: { flexDirection: 'row', padding: 3, gap: 3 },
-  segmentBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 7 },
+  segmentBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9 },
+  filterToggleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  filterBadgeDot: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
   navRangeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 12,
     paddingHorizontal: 8,
     paddingVertical: 6,
   },
   navTap: { padding: 6 },
-  rangeLabel: { fontFamily: MONO_FONT, fontSize: 12.5, fontWeight: '700' },
-  searchRow: { flexDirection: 'row', gap: 8 },
+  todayPill: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  rangeLabel: { fontSize: 13.5, fontWeight: '700' },
+  activeSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  filterDrawer: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+  },
   searchInner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
     paddingHorizontal: 12,
-    height: 42,
+    height: 40,
   },
   searchInput: { flex: 1, fontSize: 14 },
-  archiveBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  filterRow: { gap: 6, paddingVertical: 2 },
-  filterChip: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6 },
-  statusChip: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 5 },
-  emptyCard: { padding: 24, alignItems: 'center', gap: 10, marginTop: 6 },
+  filterRow: { gap: 6, paddingVertical: 1 },
+  filterChip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 6 },
+  statusChip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
+  emptyCard: { padding: 28, alignItems: 'center', gap: 10, marginTop: 8 },
   emptyIcon: {
     width: 44,
     height: 44,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyTitle: { fontSize: 16, fontWeight: '800' },
-  emptySub: { fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  emptyTitle: { fontSize: 16, fontWeight: '700' },
+  emptySub: { fontSize: 13.5, textAlign: 'center', lineHeight: 20, maxWidth: 260 },
   emptyActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  primaryBtn: { borderRadius: 8, paddingHorizontal: 15, paddingVertical: 10 },
-  outlineBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
+  primaryBtn: { borderRadius: 10, paddingHorizontal: 16, paddingVertical: 11 },
+  outlineBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11 },
   spine: { marginLeft: 8, borderLeftWidth: 1, paddingLeft: 18, gap: 22, marginTop: 6 },
   groupBlock: { position: 'relative', gap: 10 },
   nodeDot: {

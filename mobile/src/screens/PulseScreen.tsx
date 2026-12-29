@@ -145,20 +145,19 @@ export function PulseScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-      {/* 01 — Daily Reminders Header Card */}
-      <GlassSurface palette={palette} radius={14} strong contentStyle={styles.heroRow}>
+      {/* Daily Reminders Header */}
+      <GlassSurface palette={palette} radius={16} strong contentStyle={styles.heroRow}>
         <View style={{ flex: 1, gap: 4 }}>
-          <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>01 — LIFE PULSE</Text>
-          <Text style={[styles.heading, { color: palette.ink }]}>Daily Reminders</Text>
-          <Text style={{ fontFamily: MONO_FONT, fontSize: 11, color: palette.inkSecondary }}>
-            {activeReminders.length} ACTIVE · {pendingSuggestions.length} SUGGESTION
-            {pendingSuggestions.length === 1 ? '' : 'S'}
+          <Text style={[styles.heading, { color: palette.ink }]}>Reminders</Text>
+          <Text style={{ fontSize: 12.5, color: palette.inkSecondary }}>
+            {activeReminders.length} active
+            {pendingSuggestions.length > 0
+              ? ` · ${pendingSuggestions.length} suggestion${pendingSuggestions.length === 1 ? '' : 's'}`
+              : ''}
+            {state.settings.quietHoursEnabled
+              ? ` · Quiet ${state.settings.quietHoursStart}–${state.settings.quietHoursEnd}`
+              : ''}
           </Text>
-          {state.settings.quietHoursEnabled && (
-            <Text style={{ fontFamily: MONO_FONT, fontSize: 10.5, color: palette.inkMuted }}>
-              QUIET {state.settings.quietHoursStart}–{state.settings.quietHoursEnd}
-            </Text>
-          )}
         </View>
         <Pressable
           onPress={() => setShowForm((v) => !v)}
@@ -166,7 +165,7 @@ export function PulseScreen() {
         >
           <Ionicons name={showForm ? 'close' : 'add'} size={17} color={palette.accentForeground} />
           <Text style={{ color: palette.accentForeground, fontSize: 13, fontWeight: '700' }}>
-            {showForm ? 'Close' : 'Remind'}
+            {showForm ? 'Close' : 'New'}
           </Text>
         </Pressable>
       </GlassSurface>

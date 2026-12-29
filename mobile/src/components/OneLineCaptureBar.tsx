@@ -98,35 +98,28 @@ export function OneLineCaptureBar() {
       ]}
     >
       <View style={styles.inputRow}>
-        <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>CAPTURE</Text>
+        <Ionicons name="create-outline" size={16} color={palette.inkMuted} />
         <TextInput
           value={text}
           onChangeText={(val) => {
             setText(val);
             setNotice(null);
           }}
-          placeholder='e.g. "Tomorrow 9am remind me to review proposal"'
+          placeholder="Quick note, plan, or reminder..."
           placeholderTextColor={palette.inkMuted}
           returnKeyType="done"
           onSubmitEditing={handleSave}
           style={[styles.input, { color: palette.ink }]}
         />
-        <Pressable
-          onPress={handleSave}
-          disabled={!trimmed}
-          style={[
-            styles.saveBtn,
-            {
-              backgroundColor: trimmed ? palette.accent : palette.surfaceMuted,
-            },
-          ]}
-        >
-          <Ionicons
-            name="return-down-back"
-            size={15}
-            color={trimmed ? palette.accentForeground : palette.inkMuted}
-          />
-        </Pressable>
+        {trimmed.length > 0 && (
+          <Pressable
+            onPress={handleSave}
+            accessibilityLabel="Save capture"
+            style={[styles.saveBtn, { backgroundColor: palette.accent }]}
+          >
+            <Ionicons name="arrow-up" size={16} color={palette.accentForeground} />
+          </Pressable>
+        )}
       </View>
 
       {preview && (
@@ -186,31 +179,26 @@ export function OneLineCaptureBar() {
 const styles = StyleSheet.create({
   wrapper: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  eyebrow: {
-    fontFamily: MONO_FONT,
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 1,
+    gap: 10,
+    paddingHorizontal: 14,
+    minHeight: 46,
+    paddingVertical: 6,
   },
   input: {
     flex: 1,
-    fontSize: 13.5,
-    paddingVertical: 2,
+    fontSize: 14,
+    paddingVertical: 4,
   },
   saveBtn: {
     width: 30,
     height: 30,
-    borderRadius: 8,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },

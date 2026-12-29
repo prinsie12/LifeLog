@@ -92,12 +92,12 @@ export function HomeScreen() {
       {/* Zero-style One-Line Capture Bar */}
       <OneLineCaptureBar />
 
-      {/* 01 — Daily Overview Monochrome Hero */}
-      <GlassSurface palette={palette} radius={14} strong contentStyle={styles.heroPad}>
+      {/* Daily Overview Hero */}
+      <GlassSurface palette={palette} radius={16} strong contentStyle={styles.heroPad}>
           <View style={styles.heroTopRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.dateText, { color: palette.inkMuted }]}>
-                01 — {fullDate.toUpperCase()}
+                {fullDate.toUpperCase()}
               </Text>
               <Text style={[styles.greetingTitle, { color: palette.ink }]}>
                 {greeting}, {state.profile.displayName}
