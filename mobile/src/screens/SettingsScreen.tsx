@@ -9,12 +9,24 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import { DateTimeField } from '../components/DateTimeField';
 import { GlassSurface } from '../components/GlassSurface';
 import { useWorkspace } from '../context/WorkspaceContext';
+import {
+  playMobilePulseAlertSound,
+  PULSE_ALERT_SOUNDS,
+  type PulseAlertSoundId,
+} from '../lib/alert-sounds';
 import { cloudExportPersonalData } from '../lib/cloud-sync';
 import { formatHHMM, getDateKey, parseHHMM } from '../lib/dates';
 import { MONO_FONT } from '../theme/tokens';
@@ -52,6 +64,8 @@ export function SettingsScreen() {
     deleteCloudAccount,
     updateProfile,
     updateSettings,
+    previewPixelAlert,
+    uploadCustomAlertSound,
     loadSampleData,
     clearWorkspace,
     signOutLocal,
@@ -67,6 +81,42 @@ export function SettingsScreen() {
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = React.useState('');
   const [deleting, setDeleting] = React.useState(false);
+  const [uploadingSound, setUploadingSound] = React.useState(false);
+  const soundRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const soundRecorderState = useAudioRecorderState(soundRecorder, 200);
+
+  const handleToggleCustomToneRecord = async () => {
+    try {
+      if (soundRecorderState.isRecording) {
+        await soundRecorder.stop();
+        const uri = soundRecorder.uri;
+        if (!uri) return;
+        setUploadingSound(true);
+        try {
+          await uploadCustomAlertSound(uri, 'audio/mp4', `custom-alert-${Date.now()}.m4a`);
+        } catch (err) {
+          Alert.alert(
+            'Custom sound failed',
+            err instanceof Error ? err.message : 'Unable to save custom alert sound.'
+          );
+        } finally {
+          setUploadingSound(false);
+        }
+        return;
+      }
+
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Microphone needed', 'Allow microphone permission to record a custom alert tone.');
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await soundRecorder.prepareToRecordAsync();
+      soundRecorder.record();
+    } catch {
+      Alert.alert('Recording unavailable', 'Could not record a custom alert tone on this device.');
+    }
+  };
 
   const detectedTz = React.useMemo(() => {
     try {
@@ -283,6 +333,139 @@ export function SettingsScreen() {
             value={state.settings.inAppNotificationsEnabled}
             onValueChange={(v) => updateSettings({ inAppNotificationsEnabled: v })}
           />
+        </View>
+
+        <View style={[styles.divider, { backgroundColor: palette.line }]} />
+
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13.5, fontWeight: '700', color: palette.ink }}>
+              Animated pixel alert pop-up
+            </Text>
+            <Text style={{ fontSize: 11.5, color: palette.inkMuted }}>
+              Show dot-matrix pop-up alert with Done &amp; Snooze controls
+            </Text>
+          </View>
+          <Switch
+            value={state.settings.pixelAlertsEnabled}
+            onValueChange={(v) => updateSettings({ pixelAlertsEnabled: v })}
+          />
+        </View>
+
+        <View style={[styles.divider, { backgroundColor: palette.line }]} />
+
+        <View style={{ gap: 8 }}>
+          <View style={styles.rowBetween}>
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: palette.ink }}>
+              Default Alert Sound
+            </Text>
+            <Pressable
+              onPress={() =>
+                previewPixelAlert({
+                  alertSound: state.settings.defaultAlertSound,
+                })
+              }
+              style={[
+                styles.tzChip,
+                { borderColor: palette.accent, backgroundColor: palette.accent },
+              ]}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '700', color: palette.accentForeground }}>
+                Preview Alert
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={{ gap: 6 }}>
+            {PULSE_ALERT_SOUNDS.map((sound) => {
+              const selected = state.settings.defaultAlertSound === sound.id;
+              const isCustomMissing = sound.id === 'custom' && !state.settings.customSoundUrl;
+              return (
+                <View
+                  key={sound.id}
+                  style={[
+                    styles.soundOptionRow,
+                    {
+                      borderColor: selected ? palette.accent : palette.line,
+                      backgroundColor: selected ? palette.surfaceMuted : palette.surfaceElevated,
+                    },
+                  ]}
+                >
+                  <Pressable
+                    onPress={() => {
+                      if (isCustomMissing) {
+                        void handleToggleCustomToneRecord();
+                        return;
+                      }
+                      updateSettings({ defaultAlertSound: sound.id as PulseAlertSoundId });
+                      void playMobilePulseAlertSound(sound.id, state.settings.customSoundUrl);
+                    }}
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                  >
+                    <Ionicons
+                      name={selected ? 'radio-button-on' : 'radio-button-off'}
+                      size={17}
+                      color={selected ? palette.accent : palette.inkMuted}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink }}>
+                        {sound.label}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: palette.inkMuted }}>
+                        {sound.id === 'custom' && state.settings.customSoundUrl
+                          ? 'Saved custom alert clip'
+                          : sound.description}
+                      </Text>
+                    </View>
+                  </Pressable>
+
+                  {sound.id === 'custom' ? (
+                    <Pressable
+                      onPress={() => void handleToggleCustomToneRecord()}
+                      disabled={uploadingSound}
+                      style={[
+                        styles.soundPlayBtn,
+                        {
+                          borderColor: soundRecorderState.isRecording
+                            ? palette.danger
+                            : palette.lineStrong,
+                          backgroundColor: soundRecorderState.isRecording
+                            ? palette.dangerBg
+                            : palette.canvas,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={soundRecorderState.isRecording ? 'stop' : 'mic-outline'}
+                        size={14}
+                        color={soundRecorderState.isRecording ? palette.danger : palette.ink}
+                      />
+                    </Pressable>
+                  ) : (
+                    sound.id !== 'silent' && (
+                      <Pressable
+                        onPress={() =>
+                          void playMobilePulseAlertSound(sound.id, state.settings.customSoundUrl)
+                        }
+                        accessibilityLabel={`Preview ${sound.label}`}
+                        style={[
+                          styles.soundPlayBtn,
+                          { borderColor: palette.lineStrong, backgroundColor: palette.canvas },
+                        ]}
+                      >
+                        <Ionicons name="volume-medium-outline" size={14} color={palette.ink} />
+                      </Pressable>
+                    )
+                  )}
+                </View>
+              );
+            })}
+          </View>
+          <Text style={{ fontSize: 11, color: palette.inkMuted, lineHeight: 16 }}>
+            Standard, Vibrate, and Silent apply natively in Expo Go background alerts. Bundled
+            custom chimes play in previews and foreground alerts, and fire on the lock screen in
+            EAS builds.
+          </Text>
         </View>
 
         <View style={[styles.divider, { backgroundColor: palette.line }]} />
@@ -607,6 +790,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  soundOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  soundPlayBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   quietGrid: { flexDirection: 'row', gap: 10, paddingTop: 4 },
   divider: { height: 1 },
   outlineBtn: {

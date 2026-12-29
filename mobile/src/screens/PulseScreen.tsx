@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -8,12 +9,32 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
+import { File } from 'expo-file-system';
 import { Ionicons } from '@expo/vector-icons';
 import { DateTimeField } from '../components/DateTimeField';
 import { GlassSurface } from '../components/GlassSurface';
 import { SectionHeader } from '../components/SectionHeader';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { formatRecurrence, formatShortDate, formatTime } from '../lib/dates';
+import { callMobileVoiceReminder, type MobileVoiceReminderResult } from '../lib/ai-client';
+import {
+  getPulseSoundLabel,
+  playMobilePulseAlertSound,
+  PULSE_ALERT_SOUNDS,
+  type PulseAlertSoundId,
+} from '../lib/alert-sounds';
+import {
+  formatDurationSeconds,
+  formatRecurrence,
+  formatShortDate,
+  formatTime,
+} from '../lib/dates';
 import { MONO_FONT } from '../theme/tokens';
 import type { RecurrenceFrequency } from '../types/domain';
 
@@ -58,12 +79,14 @@ export function PulseScreen() {
     openEntryDetail,
     createReminder,
     updateReminder,
+    previewPixelAlert,
     snoozeReminder,
     completeReminder,
     dismissReminder,
     deleteReminder,
     approveSuggestion,
     dismissSuggestion,
+    updateSettings,
   } = useWorkspace();
 
   const [pulseTab, setPulseTab] = React.useState<PulseTab>('active');
@@ -76,6 +99,92 @@ export function PulseScreen() {
   const [recurrence, setRecurrence] = React.useState<RecurrenceFrequency>('none');
   const [customDays, setCustomDays] = React.useState(3);
   const [linkedEntryId, setLinkedEntryId] = React.useState<string | null>(null);
+  const [alertSound, setAlertSound] = React.useState<PulseAlertSoundId>(
+    state.settings.defaultAlertSound
+  );
+  const [soundPickerOpen, setSoundPickerOpen] = React.useState(false);
+
+  // Voice-to-Reminder state
+  const voiceRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const voiceRecorderState = useAudioRecorderState(voiceRecorder, 200);
+  const [translateVoice, setTranslateVoice] = React.useState(
+    Boolean(state.settings.voiceTranslateDefault)
+  );
+  const [voiceBusy, setVoiceBusy] = React.useState(false);
+  const [voiceError, setVoiceError] = React.useState<string | null>(null);
+  const [voiceNeedsConsent, setVoiceNeedsConsent] = React.useState(false);
+  const [voiceResult, setVoiceResult] = React.useState<MobileVoiceReminderResult | null>(null);
+
+  const handleToggleVoiceReminder = async () => {
+    setVoiceError(null);
+    setVoiceNeedsConsent(false);
+    try {
+      if (voiceRecorderState.isRecording) {
+        await voiceRecorder.stop();
+        const uri = voiceRecorder.uri;
+        if (!uri) {
+          setVoiceError('No audio was captured. Try again.');
+          return;
+        }
+        setVoiceBusy(true);
+        try {
+          const audioFile = new File(uri);
+          const audioBase64 = await audioFile.base64();
+          const res = await callMobileVoiceReminder({
+            audioBase64,
+            mimeType: 'audio/mp4',
+            timezone: state.profile.timezone,
+            translationMode: translateVoice ? 'translate_english' : 'keep_original',
+          });
+          if (!res.ok || !res.data) {
+            if (res.code === 'AI_CONSENT_REQUIRED') {
+              setVoiceNeedsConsent(true);
+            }
+            setVoiceError(res.error ?? 'Could not transcribe voice reminder.');
+            return;
+          }
+          const extracted = res.data;
+          setVoiceResult(extracted);
+          setTitle(extracted.title);
+          if (extracted.description) setDescription(extracted.description);
+          if (extracted.scheduledAt) {
+            const parsedDate = new Date(extracted.scheduledAt);
+            if (!Number.isNaN(parsedDate.getTime())) {
+              setScheduledDate(parsedDate);
+            }
+          }
+          setRecurrence(extracted.recurrence);
+          if (extracted.recurrence === 'custom' && extracted.customIntervalDays) {
+            setCustomDays(extracted.customIntervalDays);
+          }
+        } catch {
+          setVoiceError('Unable to read or send voice recording.');
+        } finally {
+          setVoiceBusy(false);
+        }
+        return;
+      }
+
+      if (!state.settings.audioTranscriptionConsent) {
+        setVoiceNeedsConsent(true);
+        setVoiceError(
+          'Enable Voice Transcription consent first so LIFELOG can transcribe your voice reminder.'
+        );
+        return;
+      }
+
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        setVoiceError('Microphone permission is needed to record a voice reminder.');
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await voiceRecorder.prepareToRecordAsync();
+      voiceRecorder.record();
+    } catch {
+      setVoiceError('Microphone recording is unavailable on this device.');
+    }
+  };
 
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editTitle, setEditTitle] = React.useState('');
@@ -125,12 +234,17 @@ export function PulseScreen() {
       recurrence,
       customIntervalDays: recurrence === 'custom' ? customDays : undefined,
       entryId: linkedEntryId,
+      alertSound,
     });
     setTitle('');
     setDescription('');
     setRecurrence('none');
     setCustomDays(3);
     setLinkedEntryId(null);
+    setAlertSound(state.settings.defaultAlertSound);
+    setSoundPickerOpen(false);
+    setVoiceResult(null);
+    setVoiceError(null);
     setScheduledDate(new Date(Date.now() + 60 * 60_000));
     setShowForm(false);
     setPulseTab('active');
@@ -159,21 +273,148 @@ export function PulseScreen() {
               : ''}
           </Text>
         </View>
-        <Pressable
-          onPress={() => setShowForm((v) => !v)}
-          style={[styles.newBtn, { backgroundColor: palette.accent }]}
-        >
-          <Ionicons name={showForm ? 'close' : 'add'} size={17} color={palette.accentForeground} />
-          <Text style={{ color: palette.accentForeground, fontSize: 13, fontWeight: '700' }}>
-            {showForm ? 'Close' : 'New'}
-          </Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable
+            onPress={() =>
+              previewPixelAlert({
+                title: title.trim() || 'Test LIFE PULSE alert',
+                alertSound,
+              })
+            }
+            accessibilityLabel="Preview pixel alert"
+            style={[
+              styles.previewIconBtn,
+              { borderColor: palette.lineStrong, backgroundColor: palette.surfaceElevated },
+            ]}
+          >
+            <Ionicons name="notifications-outline" size={17} color={palette.ink} />
+          </Pressable>
+          <Pressable
+            onPress={() => setShowForm((v) => !v)}
+            style={[styles.newBtn, { backgroundColor: palette.accent }]}
+          >
+            <Ionicons name={showForm ? 'close' : 'add'} size={17} color={palette.accentForeground} />
+            <Text style={{ color: palette.accentForeground, fontSize: 13, fontWeight: '700' }}>
+              {showForm ? 'Close' : 'New'}
+            </Text>
+          </Pressable>
+        </View>
       </GlassSurface>
 
       {/* Fast Reminder Creator */}
       {showForm && (
         <GlassSurface palette={palette} radius={20} strong contentStyle={styles.cardPad}>
           <Text style={[styles.sectionTitle, { color: palette.ink }]}>New Daily Reminder</Text>
+
+          {/* Voice-to-Reminder Bar (Record -> Transcribe / Translate -> Pre-fill) */}
+          <View
+            style={[
+              styles.voiceCard,
+              { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+            ]}
+          >
+            <View style={styles.voiceTopRow}>
+              <Pressable
+                onPress={() => void handleToggleVoiceReminder()}
+                disabled={voiceBusy}
+                style={[
+                  styles.voiceRecordBtn,
+                  {
+                    backgroundColor: voiceRecorderState.isRecording
+                      ? palette.danger
+                      : palette.accent,
+                  },
+                ]}
+              >
+                {voiceBusy ? (
+                  <ActivityIndicator size="small" color={palette.accentForeground} />
+                ) : (
+                  <Ionicons
+                    name={voiceRecorderState.isRecording ? 'stop' : 'mic-outline'}
+                    size={16}
+                    color={palette.accentForeground}
+                  />
+                )}
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: palette.accentForeground }}>
+                  {voiceBusy
+                    ? 'Transcribing...'
+                    : voiceRecorderState.isRecording
+                      ? `Stop (${formatDurationSeconds(Math.round((voiceRecorderState.durationMillis ?? 0) / 1000))})`
+                      : 'Speak reminder'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setTranslateVoice((v) => !v)}
+                style={[
+                  styles.translateChip,
+                  {
+                    borderColor: translateVoice ? palette.accent : palette.lineStrong,
+                    backgroundColor: translateVoice ? palette.surfaceMuted : palette.canvas,
+                  },
+                ]}
+              >
+                <Ionicons name="language-outline" size={14} color={palette.ink} />
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: palette.ink }}>
+                  {translateVoice ? 'Translate: EN' : 'Original lang'}
+                </Text>
+              </Pressable>
+            </View>
+
+            {voiceError && (
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontSize: 12, color: palette.danger }}>{voiceError}</Text>
+                {voiceNeedsConsent && (
+                  <Pressable
+                    onPress={() => {
+                      updateSettings({ audioTranscriptionConsent: true, aiEnabled: true });
+                      setVoiceNeedsConsent(false);
+                      setVoiceError(null);
+                    }}
+                    style={[
+                      styles.translateChip,
+                      {
+                        alignSelf: 'flex-start',
+                        borderColor: palette.accent,
+                        backgroundColor: palette.accent,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: palette.accentForeground }}>
+                      Enable voice transcription consent
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {voiceResult && (
+              <View
+                style={[
+                  styles.voiceTranscriptBox,
+                  { borderColor: palette.line, backgroundColor: palette.canvas },
+                ]}
+              >
+                <Text style={{ fontFamily: MONO_FONT, fontSize: 10, color: palette.inkMuted }}>
+                  TRANSCRIPT ({voiceResult.detectedLanguage.toUpperCase()}) · REVIEW BEFORE SAVING
+                </Text>
+                <Text style={{ fontSize: 12.5, color: palette.ink }}>
+                  &ldquo;{voiceResult.originalTranscript}&rdquo;
+                </Text>
+                {voiceResult.translatedText && (
+                  <Text style={{ fontSize: 12, color: palette.inkSecondary }}>
+                    English: {voiceResult.translatedText}
+                  </Text>
+                )}
+                {voiceResult.clarificationQuestion && (
+                  <Text style={{ fontSize: 11.5, color: palette.inkMuted }}>
+                    {voiceResult.clarificationQuestion}
+                  </Text>
+                )}
+              </View>
+            )}
+          </View>
+
           <TextInput
             value={title}
             onChangeText={setTitle}
@@ -352,6 +593,70 @@ export function PulseScreen() {
               </ScrollView>
             </View>
           )}
+
+          {/* Compact Alert Sound Selector Row */}
+          <View style={{ gap: 8 }}>
+            <Pressable
+              onPress={() => setSoundPickerOpen((v) => !v)}
+              style={[
+                styles.soundCompactRow,
+                { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="volume-medium-outline" size={16} color={palette.ink} />
+                <Text style={{ fontSize: 13, fontWeight: '600', color: palette.inkSecondary }}>
+                  Alert sound
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink }}>
+                  {getPulseSoundLabel(alertSound)}
+                </Text>
+                <Ionicons
+                  name={soundPickerOpen ? 'chevron-up' : 'chevron-down'}
+                  size={15}
+                  color={palette.inkMuted}
+                />
+              </View>
+            </Pressable>
+
+            {soundPickerOpen && (
+              <View style={styles.rowWrap}>
+                {PULSE_ALERT_SOUNDS.filter(
+                  (s) => s.id !== 'custom' || Boolean(state.settings.customSoundUrl)
+                ).map((sound) => {
+                  const active = alertSound === sound.id;
+                  return (
+                    <Pressable
+                      key={sound.id}
+                      onPress={() => {
+                        setAlertSound(sound.id);
+                        void playMobilePulseAlertSound(sound.id, state.settings.customSoundUrl);
+                      }}
+                      style={[
+                        styles.chip,
+                        {
+                          borderColor: active ? palette.accent : palette.line,
+                          backgroundColor: active ? palette.accent : palette.surfaceElevated,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: '700',
+                          color: active ? palette.accentForeground : palette.inkSecondary,
+                        }}
+                      >
+                        {sound.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+          </View>
 
           <Pressable
             onPress={handleAdd}
@@ -860,6 +1165,59 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 13,
     paddingVertical: 9,
+  },
+  previewIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  soundCompactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  voiceCard: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    gap: 8,
+  },
+  voiceTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  voiceRecordBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  translateChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  voiceTranscriptBox: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 9,
+    gap: 4,
   },
   segment: { flexDirection: 'row', padding: 3, gap: 3 },
   segmentBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 7 },

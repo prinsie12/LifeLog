@@ -4,6 +4,7 @@ import { getServerEnv, type SupportedAiProvider } from '@/lib/env.server';
 
 export type AiOperation =
   | 'capture_parse'
+  | 'voice_reminder'
   | 'memory_search'
   | 'memory_assistant'
   | 'related_memory'
@@ -101,6 +102,20 @@ function defaultHttpStatusForCode(code: AiErrorCode): number {
   }
 }
 
+export interface AiAudioStructuredInput<TSchema extends z.ZodType> {
+  userId: string;
+  operation: AiOperation;
+  audioBase64: string;
+  mimeType: string;
+  systemPrompt: string;
+  userPrompt: string;
+  schema: TSchema;
+  translateToEnglish?: boolean;
+  maxOutputTokens?: number;
+  temperature?: number;
+  modelOverride?: string;
+}
+
 export interface AiProvider {
   readonly name: SupportedAiProvider;
   readonly defaultModel: string;
@@ -109,8 +124,13 @@ export interface AiProvider {
   generateStructured<TSchema extends z.ZodType>(
     input: AiStructuredGenerationInput<TSchema>
   ): Promise<AiStructuredGenerationResult<z.infer<TSchema>>>;
+  transcribeAudioStructured?<TSchema extends z.ZodType>(
+    input: AiAudioStructuredInput<TSchema>
+  ): Promise<AiStructuredGenerationResult<z.infer<TSchema>>>;
   embedTexts(texts: string[]): Promise<AiEmbeddingResult>;
 }
+
+export type AiFetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface HttpAiProviderConfig {
   provider: SupportedAiProvider;
@@ -119,7 +139,7 @@ export interface HttpAiProviderConfig {
   embeddingModel?: string | null;
   timeoutMs?: number;
   maxRetries?: number;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: AiFetchLike;
 }
 
 export const EMBEDDING_VECTOR_DIMENSIONS = 1536;
@@ -225,7 +245,7 @@ function classifyHttpError(status: number, provider: SupportedAiProvider): AiSer
 }
 
 async function fetchWithTimeoutAndRetry(
-  fetchImpl: typeof fetch,
+  fetchImpl: AiFetchLike,
   url: string,
   init: RequestInit,
   provider: SupportedAiProvider,
@@ -335,7 +355,7 @@ class HttpAiProvider implements AiProvider {
   private readonly apiKey: string;
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
-  private readonly fetchImpl: typeof fetch;
+  private readonly fetchImpl: AiFetchLike;
 
   constructor(config: HttpAiProviderConfig) {
     this.name = config.provider;
@@ -347,7 +367,7 @@ class HttpAiProvider implements AiProvider {
         : getDefaultEmbeddingModel(config.provider);
     this.timeoutMs = config.timeoutMs ?? 25_000;
     this.maxRetries = config.maxRetries ?? 1;
-    this.fetchImpl = config.fetchImpl ?? fetch;
+    this.fetchImpl = config.fetchImpl ?? ((url, init) => fetch(url, init));
   }
 
   async generateStructured<TSchema extends z.ZodType>(
@@ -523,6 +543,161 @@ class HttpAiProvider implements AiProvider {
     };
   }
 
+  async transcribeAudioStructured<TSchema extends z.ZodType>(
+    input: AiAudioStructuredInput<TSchema>
+  ): Promise<AiStructuredGenerationResult<z.infer<TSchema>>> {
+    const model = input.modelOverride?.trim() || this.defaultModel;
+    const maxOutputTokens = Math.min(Math.max(input.maxOutputTokens ?? 1000, 128), 2048);
+    const temperature = input.temperature ?? 0.1;
+    const startedAt = Date.now();
+    const cleanMime = input.mimeType.split(';')[0]?.trim().toLowerCase() || 'audio/mp4';
+
+    if (this.name === 'google') {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const response = await fetchWithTimeoutAndRetry(
+        this.fetchImpl,
+        url,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': this.apiKey,
+          },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: `${input.systemPrompt}\n\nRespond ONLY with valid JSON.` }],
+            },
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: cleanMime,
+                      data: input.audioBase64,
+                    },
+                  },
+                  { text: input.userPrompt },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature,
+              maxOutputTokens,
+            },
+          }),
+        },
+        this.name,
+        this.timeoutMs,
+        this.maxRetries
+      );
+
+      const payload = (await response.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        usageMetadata?: {
+          promptTokenCount?: number;
+          candidatesTokenCount?: number;
+          totalTokenCount?: number;
+        };
+      };
+
+      const rawText =
+        payload.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+      const usage = normalizeUsage(
+        payload.usageMetadata?.promptTokenCount,
+        payload.usageMetadata?.candidatesTokenCount,
+        payload.usageMetadata?.totalTokenCount
+      );
+
+      const parsedJson = extractJsonPayload(rawText);
+      const validated = input.schema.safeParse(parsedJson);
+      if (!validated.success) {
+        throw new AiServiceError(
+          'AI_INVALID_OUTPUT',
+          `Voice reminder extraction failed schema validation (${validated.error.issues
+            .slice(0, 3)
+            .map((i) => i.path.join('.') || 'root')
+            .join(', ')}).`
+        );
+      }
+
+      return {
+        data: validated.data,
+        provider: this.name,
+        model,
+        usage,
+        latencyMs: Math.max(0, Date.now() - startedAt),
+      };
+    }
+
+    if (this.name === 'openai') {
+      const audioBytes = Buffer.from(input.audioBase64, 'base64');
+      const ext = cleanMime.includes('wav')
+        ? 'wav'
+        : cleanMime.includes('webm')
+          ? 'webm'
+          : cleanMime.includes('ogg')
+            ? 'ogg'
+            : cleanMime.includes('mpeg') || cleanMime.includes('mp3')
+              ? 'mp3'
+              : 'm4a';
+
+      const form = new FormData();
+      form.append('file', new Blob([audioBytes], { type: cleanMime }), `voice-reminder.${ext}`);
+      form.append('model', 'whisper-1');
+
+      const whisperUrl = input.translateToEnglish
+        ? 'https://api.openai.com/v1/audio/translations'
+        : 'https://api.openai.com/v1/audio/transcriptions';
+
+      const whisperRes = await fetchWithTimeoutAndRetry(
+        this.fetchImpl,
+        whisperUrl,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.apiKey}`,
+          },
+          body: form,
+        },
+        this.name,
+        this.timeoutMs,
+        this.maxRetries
+      );
+
+      const whisperJson = (await whisperRes.json()) as { text?: string };
+      const transcript = (whisperJson.text ?? '').trim();
+      if (!transcript) {
+        throw new AiServiceError(
+          'AI_INVALID_OUTPUT',
+          'Could not detect clear speech in the voice recording. Please try speaking closer to the microphone.'
+        );
+      }
+
+      const structured = await this.generateStructured({
+        userId: input.userId,
+        operation: input.operation,
+        systemPrompt: input.systemPrompt,
+        userPrompt: `${input.userPrompt}\n\nTranscribed voice text:\n${JSON.stringify(transcript)}`,
+        schema: input.schema,
+        maxOutputTokens,
+        temperature,
+        modelOverride: model,
+      });
+
+      return {
+        ...structured,
+        latencyMs: Math.max(0, Date.now() - startedAt),
+      };
+    }
+
+    throw new AiServiceError(
+      'AI_UNAVAILABLE',
+      `Voice-to-Reminder transcription requires AI_PROVIDER=google (Gemini) or AI_PROVIDER=openai (Whisper). Current provider "${this.name}" does not support direct audio input.`
+    );
+  }
+
   async embedTexts(texts: string[]): Promise<AiEmbeddingResult> {
     if (texts.length === 0) {
       return {
@@ -662,7 +837,7 @@ export function createAiProvider(config: HttpAiProviderConfig): AiProvider {
  */
 export function getConfiguredAiProvider(
   source: Record<string, string | undefined> = process.env,
-  fetchImpl?: typeof fetch
+  fetchImpl?: AiFetchLike
 ): AiProvider {
   const env = getServerEnv(source);
   if (!env.AI_PROVIDER || !env.AI_API_KEY) {
@@ -687,7 +862,7 @@ export function getConfiguredAiProvider(
 
 export function getOptionalAiProvider(
   source: Record<string, string | undefined> = process.env,
-  fetchImpl?: typeof fetch
+  fetchImpl?: AiFetchLike
 ): AiProvider | null {
   if (!isAiProviderConfigured(source)) {
     return null;

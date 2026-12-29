@@ -9,6 +9,11 @@ import {
 } from '@/lib/dates/timeline-dates';
 import { isValidTimeZone } from '@/lib/dates/timezone';
 import {
+  normalizePulseAlertSound,
+  type PulseAlertSoundId,
+} from '@/lib/pulse/alert-sounds';
+import { evaluateQuietHoursInTimeZone } from '@/lib/pulse/engine';
+import {
   fetchSupabaseWorkspaceData,
   persistAtomicDailyReflection,
   persistCreateEntry,
@@ -21,6 +26,7 @@ import {
   persistDeleteMilestone,
   persistDeleteReminder,
   persistNotificationUpdate,
+  persistPulsePreferences,
   persistSuggestionDecision,
   persistUpdateEntry,
   persistUpdateGoal,
@@ -28,6 +34,7 @@ import {
   persistUpdateReminder,
   subscribeSupabaseWorkspaceRealtime,
   uploadAndRecordAttachment,
+  uploadCustomPulseSoundFile,
 } from '@/lib/supabase/workspace-sync';
 import { WORKSPACE_SYNC_EVENT } from '@/lib/workspace/local-auth';
 import {
@@ -36,6 +43,7 @@ import {
   WORKSPACE_STORAGE_KEY,
 } from '@/lib/workspace/storage';
 import type {
+  ActivePixelAlert,
   DailyReflectionItem,
   EntryAttachmentItem,
   GoalItem,
@@ -91,6 +99,7 @@ interface CreateReminderPayload {
   customIntervalDays?: number;
   entryId?: string | null;
   source?: 'user' | 'ai_approved';
+  alertSound?: PulseAlertSoundId;
 }
 
 interface ToastMessage {
@@ -106,6 +115,7 @@ interface UpdateReminderPayload {
   recurrence?: RecurrenceFrequency;
   customIntervalDays?: number;
   entryId?: string | null;
+  alertSound?: PulseAlertSoundId;
 }
 
 interface WorkspaceContextValue {
@@ -147,6 +157,17 @@ interface WorkspaceContextValue {
   }) => TimelineEntryItem;
   createReminder: (payload: CreateReminderPayload) => ReminderItem;
   updateReminder: (id: string, patch: UpdateReminderPayload) => void;
+  activePixelAlert: ActivePixelAlert | null;
+  previewPixelAlert: (opts?: { title?: string; body?: string; alertSound?: PulseAlertSoundId }) => void;
+  dismissPixelAlert: () => void;
+  savePulsePreferences: (patch: {
+    defaultAlertSound?: PulseAlertSoundId;
+    customSoundPath?: string | null;
+    customSoundUrl?: string | null;
+    pixelAlertsEnabled?: boolean;
+    voiceTranslateDefault?: boolean;
+  }) => Promise<void>;
+  uploadCustomPulseSound: (file: File) => Promise<{ storagePath: string; signedUrl: string }>;
   snoozeReminder: (id: string, minutes: number) => void;
   rescheduleReminder: (id: string, newScheduledAt: string) => void;
   completeReminder: (id: string, alsoCompleteLinkedActivity?: boolean) => void;
@@ -308,6 +329,9 @@ export function WorkspaceProvider({
     React.useState<TimelineEntryType>('memory');
   const [reflectionModalOpen, setReflectionModalOpen] = React.useState(false);
   const [selectedEntryId, setSelectedEntryId] = React.useState<string | null>(null);
+  const [activePixelAlert, setActivePixelAlert] = React.useState<ActivePixelAlert | null>(null);
+  const seenAlertKeysRef = React.useRef<Set<string>>(new Set());
+  const mountedAtRef = React.useRef<number>(0);
   const [toasts, setToasts] = React.useState<ToastMessage[]>([]);
 
   const dismissToast = React.useCallback((id: string) => {
@@ -1053,6 +1077,10 @@ export function WorkspaceProvider({
     (payload: CreateReminderPayload): ReminderItem => {
       const nowIso = new Date().toISOString();
       const rule = buildRecurrenceRule(payload.recurrence, payload.customIntervalDays);
+      const settings = stateRef.current.settings;
+      const chosenSound = normalizePulseAlertSound(
+        payload.alertSound ?? settings.defaultAlertSound
+      );
       const reminder: ReminderItem = {
         id: makeUuid(),
         entryId: payload.entryId ?? null,
@@ -1065,6 +1093,8 @@ export function WorkspaceProvider({
         source: payload.source ?? 'user',
         snoozedUntil: null,
         nextExecutionAt: payload.scheduledAt,
+        alertSound: chosenSound,
+        customSoundPath: chosenSound === 'custom' ? (settings.customSoundPath ?? null) : null,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -1122,6 +1152,7 @@ export function WorkspaceProvider({
                   snoozedUntil: patch.scheduledAt ? null : rem.snoozedUntil,
                   recurrenceRule: nextRule,
                   entryId: patch.entryId !== undefined ? patch.entryId : rem.entryId,
+                  alertSound: patch.alertSound ?? rem.alertSound,
                   updatedAt: nowIso,
                 }
               : rem
@@ -1138,6 +1169,7 @@ export function WorkspaceProvider({
             snoozed_until: patch.scheduledAt ? null : undefined,
             recurrence_rule: patch.recurrence !== undefined ? nextRule : undefined,
             entry_id: patch.entryId,
+            alert_sound: patch.alertSound,
           })
       );
       pushToast('Reminder updated.');
@@ -1652,6 +1684,203 @@ export function WorkspaceProvider({
     [mode, pushToast]
   );
 
+  const dismissPixelAlert = React.useCallback(() => {
+    setActivePixelAlert(null);
+  }, []);
+
+  const previewPixelAlert = React.useCallback(
+    (opts?: { title?: string; body?: string; alertSound?: PulseAlertSoundId }) => {
+      const settings = stateRef.current.settings;
+      const chosenSound = normalizePulseAlertSound(
+        opts?.alertSound ?? settings.defaultAlertSound
+      );
+      setActivePixelAlert({
+        id: `preview-${Date.now()}`,
+        reminderId: null,
+        notificationId: null,
+        title: opts?.title ?? 'Review evening priorities',
+        body:
+          opts?.body ??
+          'This is how your animated LIFE PULSE dot-matrix alert pops up and chimes when due.',
+        scheduledAt: new Date().toISOString(),
+        alertSound: chosenSound,
+        customSoundUrl: settings.customSoundUrl ?? null,
+        isPreview: true,
+      });
+    },
+    []
+  );
+
+  const savePulsePreferences = React.useCallback(
+    async (patch: {
+      defaultAlertSound?: PulseAlertSoundId;
+      customSoundPath?: string | null;
+      customSoundUrl?: string | null;
+      pixelAlertsEnabled?: boolean;
+      voiceTranslateDefault?: boolean;
+    }) => {
+      if (mode === 'supabase') {
+        setCloudState((prev) => ({
+          ...prev,
+          settings: { ...prev.settings, ...patch },
+        }));
+        try {
+          await persistPulsePreferences(patch);
+          pushToast('Alert preferences saved.');
+        } catch (err) {
+          pushToast(
+            err instanceof Error ? err.message : 'Unable to save alert preferences.',
+            'error'
+          );
+        }
+        return;
+      }
+
+      writeClientWorkspaceState((prev) => ({
+        ...prev,
+        settings: { ...prev.settings, ...patch },
+      }));
+      pushToast('Alert preferences saved locally.');
+    },
+    [mode, pushToast]
+  );
+
+  const uploadCustomPulseSound = React.useCallback(
+    async (file: File) => {
+      if (mode === 'supabase') {
+        const uploaded = await uploadCustomPulseSoundFile(file);
+        setCloudState((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            defaultAlertSound: 'custom',
+            customSoundPath: uploaded.storagePath,
+            customSoundUrl: uploaded.signedUrl,
+          },
+        }));
+        pushToast('Custom alert sound saved.');
+        return uploaded;
+      }
+      const objectUrl = URL.createObjectURL(file);
+      writeClientWorkspaceState((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          defaultAlertSound: 'custom',
+          customSoundPath: file.name,
+          customSoundUrl: objectUrl,
+        },
+      }));
+      pushToast('Custom alert sound loaded locally.');
+      return { storagePath: file.name, signedUrl: objectUrl };
+    },
+    [mode, pushToast]
+  );
+
+  // Foreground Realtime + Due-Time Watcher for Web Pixel-Matrix Alert Pop-Up
+  React.useEffect(() => {
+    if (mountedAtRef.current === 0) {
+      mountedAtRef.current = Date.now();
+    }
+    if (!hydrated) return;
+    if (
+      state.settings.inAppNotificationsEnabled === false ||
+      state.settings.pixelAlertsEnabled === false
+    ) {
+      return;
+    }
+
+    const checkAndFire = () => {
+      const current = stateRef.current;
+      const now = new Date();
+      const tz = current.profile.timezone || 'UTC';
+      const quietEval = current.settings.quietHoursEnabled
+        ? evaluateQuietHoursInTimeZone(
+            now,
+            tz,
+            current.settings.quietHoursStart,
+            current.settings.quietHoursEnd
+          )
+        : { inQuietHours: false, deferredUntil: null };
+      if (quietEval.inQuietHours) return;
+
+      // 1. Newly arrived unread reminder notifications from Realtime
+      for (const notif of current.notifications) {
+        if (notif.readAt || notif.dismissedAt || !notif.reminderId) continue;
+        if (
+          notif.title.startsWith('Reminder scheduled:') ||
+          notif.title.startsWith('Scheduled:')
+        ) {
+          continue;
+        }
+        const createdMs = new Date(notif.createdAt).getTime();
+        if (Number.isNaN(createdMs) || createdMs < mountedAtRef.current - 5_000) continue;
+
+        const key = `notif:${notif.id}`;
+        if (seenAlertKeysRef.current.has(key)) continue;
+        seenAlertKeysRef.current.add(key);
+
+        const rem = current.reminders.find((r) => r.id === notif.reminderId);
+        const soundId = normalizePulseAlertSound(
+          rem?.alertSound ?? current.settings.defaultAlertSound
+        );
+        setActivePixelAlert({
+          id: key,
+          reminderId: notif.reminderId,
+          notificationId: notif.id,
+          title: rem?.title ?? notif.title,
+          body: notif.body || rem?.description || 'Scheduled LIFE PULSE reminder.',
+          scheduledAt: notif.createdAt,
+          alertSound: soundId,
+          customSoundUrl: current.settings.customSoundUrl ?? null,
+        });
+        return;
+      }
+
+      // 2. Active scheduled/snoozed reminders crossing due time while tab is open
+      const nowMs = now.getTime();
+      for (const rem of current.reminders) {
+        if (rem.status !== 'scheduled' && rem.status !== 'snoozed') continue;
+        const dueIso = rem.nextExecutionAt ?? rem.scheduledAt;
+        const dueMs = new Date(dueIso).getTime();
+        if (Number.isNaN(dueMs)) continue;
+        if (dueMs <= nowMs && dueMs >= Math.max(mountedAtRef.current - 5_000, nowMs - 120_000)) {
+          const key = `due:${rem.id}:${dueIso}`;
+          if (seenAlertKeysRef.current.has(key)) continue;
+          seenAlertKeysRef.current.add(key);
+
+          const soundId = normalizePulseAlertSound(
+            rem.alertSound ?? current.settings.defaultAlertSound
+          );
+          setActivePixelAlert({
+            id: key,
+            reminderId: rem.id,
+            notificationId: null,
+            title: rem.title,
+            body: rem.description || 'Scheduled LIFE PULSE reminder.',
+            scheduledAt: dueIso,
+            alertSound: soundId,
+            customSoundUrl: current.settings.customSoundUrl ?? null,
+          });
+          return;
+        }
+      }
+    };
+
+    checkAndFire();
+    const timer = window.setInterval(checkAndFire, 5_000);
+    return () => window.clearInterval(timer);
+  }, [
+    hydrated,
+    state.notifications,
+    state.reminders,
+    state.settings.inAppNotificationsEnabled,
+    state.settings.pixelAlertsEnabled,
+    state.settings.quietHoursEnabled,
+    state.settings.quietHoursStart,
+    state.settings.quietHoursEnd,
+  ]);
+
   const updateSettings = React.useCallback(
     (patch: Partial<WorkspaceSettings>) => {
       if (mode === 'supabase') {
@@ -1719,6 +1948,11 @@ export function WorkspaceProvider({
       saveDailyReflection,
       createReminder,
       updateReminder,
+      activePixelAlert,
+      previewPixelAlert,
+      dismissPixelAlert,
+      savePulsePreferences,
+      uploadCustomPulseSound,
       snoozeReminder,
       rescheduleReminder,
       completeReminder,
@@ -1773,6 +2007,11 @@ export function WorkspaceProvider({
       saveDailyReflection,
       createReminder,
       updateReminder,
+      activePixelAlert,
+      previewPixelAlert,
+      dismissPixelAlert,
+      savePulsePreferences,
+      uploadCustomPulseSound,
       snoozeReminder,
       rescheduleReminder,
       completeReminder,

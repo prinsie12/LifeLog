@@ -1,3 +1,5 @@
+import type { PulseAlertSoundId } from '@/lib/pulse/alert-sounds';
+
 export type ThemePreference = 'light' | 'dark' | 'system';
 
 export type TimelineEntryType =
@@ -87,8 +89,22 @@ export interface ReminderItem {
   source: ReminderSource;
   snoozedUntil: string | null;
   nextExecutionAt: string | null;
+  alertSound?: PulseAlertSoundId;
+  customSoundPath?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ActivePixelAlert {
+  id: string;
+  reminderId: string | null;
+  notificationId: string | null;
+  title: string;
+  body: string;
+  scheduledAt: string;
+  alertSound: PulseAlertSoundId;
+  customSoundUrl?: string | null;
+  isPreview?: boolean;
 }
 
 export type DeliveryOutcome =
@@ -190,6 +206,11 @@ export interface WorkspaceSettings {
   quietHoursEnabled: boolean;
   quietHoursStart: string | null;
   quietHoursEnd: string | null;
+  defaultAlertSound?: PulseAlertSoundId;
+  customSoundPath?: string | null;
+  customSoundUrl?: string | null;
+  pixelAlertsEnabled?: boolean;
+  voiceTranslateDefault?: boolean;
 }
 
 export interface WorkspaceState {

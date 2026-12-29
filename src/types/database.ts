@@ -794,11 +794,13 @@ export type Database = {
       reminders: {
         Row: {
           active_occurrence_at: string | null
+          alert_sound: string
           attempt_count: number
           claim_expires_at: string | null
           claim_token: string | null
           claimed_at: string | null
           created_at: string
+          custom_sound_path: string | null
           deferred_until: string | null
           description: string
           device_notification_id: string | null
@@ -824,11 +826,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active_occurrence_at?: string | null
+          alert_sound?: string
           attempt_count?: number
           claim_expires_at?: string | null
           claim_token?: string | null
           claimed_at?: string | null
           created_at?: string
+          custom_sound_path?: string | null
           deferred_until?: string | null
           description?: string
           device_notification_id?: string | null
@@ -853,11 +857,13 @@ export type Database = {
         }
         Update: {
           active_occurrence_at?: string | null
+          alert_sound?: string
           attempt_count?: number
           claim_expires_at?: string | null
           claim_token?: string | null
           claimed_at?: string | null
           created_at?: string
+          custom_sound_path?: string | null
           deferred_until?: string | null
           description?: string
           device_notification_id?: string | null

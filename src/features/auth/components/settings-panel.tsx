@@ -13,7 +13,9 @@ import {
   Shield,
   Sun,
   Trash2,
+  Upload,
   UserRound,
+  Volume2,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -50,6 +52,11 @@ import {
   unsubscribeBrowserWebPush,
   type BrowserPushState,
 } from '@/lib/notifications/web-push-client';
+import {
+  playWebPulseAlertSound,
+  PULSE_ALERT_SOUNDS,
+  type PulseAlertSoundId,
+} from '@/lib/pulse/alert-sounds';
 import { cn } from '@/lib/utilities/cn';
 import type { ProfileRow, ThemePreference, UserSettingsRow } from '@/types/database-aliases';
 
@@ -79,7 +86,32 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   const router = useRouter();
   const { setTheme } = useTheme();
-  const { updateProfile, updateSettings } = useWorkspace();
+  const {
+    state: workspaceState,
+    updateProfile,
+    updateSettings,
+    previewPixelAlert,
+    savePulsePreferences,
+    uploadCustomPulseSound,
+  } = useWorkspace();
+  const [soundUploadBusy, setSoundUploadBusy] = React.useState(false);
+  const [soundError, setSoundError] = React.useState<string | null>(null);
+  const customSoundInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleUploadCustomSound = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setSoundError(null);
+    setSoundUploadBusy(true);
+    try {
+      await uploadCustomPulseSound(file);
+    } catch (err) {
+      setSoundError(err instanceof Error ? err.message : 'Unable to upload custom alert clip.');
+    } finally {
+      setSoundUploadBusy(false);
+    }
+  };
 
   // 1. Profile & Timezone Form
   const [profileResult, setProfileResult] = React.useState<ActionResult | null>(null);
@@ -664,6 +696,126 @@ export function SettingsPanel({
             </Button>
           </div>
         </form>
+
+        {/* Animated Pixel Alert Pop-Up & Alert Sound Preferences */}
+        <div className="space-y-4 rounded-lg border border-line bg-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-ink">
+                Animated pixel alert pop-up &amp; alert sound
+              </p>
+              <p className="text-xs text-ink-muted">
+                Choose how LIFE PULSE notifies you in-app with dot-matrix visuals and sound.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  previewPixelAlert({
+                    alertSound: workspaceState.settings.defaultAlertSound ?? 'pixel_ping',
+                  })
+                }
+              >
+                <Bell className="size-3.5" aria-hidden="true" />
+                Preview alert
+              </Button>
+              <Switch
+                aria-label="Enable animated pixel alert pop-up"
+                checked={workspaceState.settings.pixelAlertsEnabled !== false}
+                onCheckedChange={(checked) =>
+                  void savePulsePreferences({ pixelAlertsEnabled: checked })
+                }
+              />
+            </div>
+          </div>
+
+          {soundError && <Alert variant="error">{soundError}</Alert>}
+
+          <input
+            ref={customSoundInputRef}
+            type="file"
+            accept="audio/mpeg,audio/wav,audio/mp4,audio/x-m4a,audio/webm,audio/ogg"
+            className="hidden"
+            onChange={(e) => void handleUploadCustomSound(e)}
+          />
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            {PULSE_ALERT_SOUNDS.map((sound) => {
+              const selected =
+                (workspaceState.settings.defaultAlertSound ?? 'pixel_ping') === sound.id;
+              const isCustomMissing =
+                sound.id === 'custom' && !workspaceState.settings.customSoundUrl;
+              return (
+                <div
+                  key={sound.id}
+                  className={cn(
+                    'flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 transition-colors',
+                    selected
+                      ? 'border-ink bg-surface-muted'
+                      : 'border-line bg-canvas hover:bg-surface-muted/50'
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isCustomMissing) {
+                        customSoundInputRef.current?.click();
+                        return;
+                      }
+                      void savePulsePreferences({
+                        defaultAlertSound: sound.id as PulseAlertSoundId,
+                      });
+                      void playWebPulseAlertSound(
+                        sound.id,
+                        workspaceState.settings.customSoundUrl
+                      );
+                    }}
+                    className="min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <p className="text-xs font-semibold text-ink">{sound.label}</p>
+                    <p className="truncate text-[11px] text-ink-muted">
+                      {sound.id === 'custom' && workspaceState.settings.customSoundUrl
+                        ? 'Private custom clip active'
+                        : sound.description}
+                    </p>
+                  </button>
+
+                  {sound.id === 'custom' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={soundUploadBusy}
+                      onClick={() => customSoundInputRef.current?.click()}
+                    >
+                      <Upload className="size-3.5" aria-hidden="true" />
+                      {soundUploadBusy ? 'Saving...' : 'Upload'}
+                    </Button>
+                  ) : (
+                    sound.id !== 'silent' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void playWebPulseAlertSound(
+                            sound.id,
+                            workspaceState.settings.customSoundUrl
+                          )
+                        }
+                        aria-label={`Preview ${sound.label}`}
+                        className="inline-flex size-7 items-center justify-center rounded-md border border-line bg-surface text-ink-secondary hover:text-ink cursor-pointer"
+                      >
+                        <Volume2 className="size-3.5" aria-hidden="true" />
+                      </button>
+                    )
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
       {/* AI & Privacy Controls */}

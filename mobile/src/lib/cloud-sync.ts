@@ -1,4 +1,5 @@
 import { callMobileDecideSuggestion } from './ai-client';
+import { normalizePulseAlertSound } from './alert-sounds';
 import { mobileSupabase } from './supabase';
 import type {
   ContextualSuggestionItem,
@@ -291,6 +292,8 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
     snoozedUntil: (row.snoozed_until as string | null) ?? null,
     nextExecutionAt: (row.next_execution_at as string | null) ?? null,
     deviceNotificationId: (row.device_notification_id as string | null) ?? null,
+    alertSound: normalizePulseAlertSound(row.alert_sound as string | null),
+    customSoundPath: (row.custom_sound_path as string | null) ?? null,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
   }));
@@ -391,6 +394,26 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
     rawPrefs.notificationPermission && typeof rawPrefs.notificationPermission === 'object'
       ? (rawPrefs.notificationPermission as Record<string, unknown>)
       : null;
+  const rawPulse =
+    rawPrefs.pulse && typeof rawPrefs.pulse === 'object'
+      ? (rawPrefs.pulse as Record<string, unknown>)
+      : null;
+
+  const customSoundPath =
+    typeof rawPulse?.customSoundPath === 'string' && rawPulse.customSoundPath.trim().length > 0
+      ? rawPulse.customSoundPath.trim()
+      : null;
+  let customSoundUrl: string | null = null;
+  if (customSoundPath) {
+    try {
+      const { data: signedSound } = await supabase.storage
+        .from(MEDIA_BUCKET)
+        .createSignedUrl(customSoundPath, SIGNED_URL_EXPIRY_SECONDS);
+      customSoundUrl = signedSound?.signedUrl ?? null;
+    } catch {
+      customSoundUrl = null;
+    }
+  }
 
   const avatarStoragePath = (profileRow?.avatar_storage_path as string | null) ?? null;
   let avatarPreviewUrl: string | null = null;
@@ -452,6 +475,13 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
       quietHoursEnabled: Boolean(quietStart && quietEnd),
       quietHoursStart: quietStart ? quietStart.slice(0, 5) : '22:00',
       quietHoursEnd: quietEnd ? quietEnd.slice(0, 5) : '07:00',
+      defaultAlertSound: normalizePulseAlertSound(
+        typeof rawPulse?.defaultAlertSound === 'string' ? rawPulse.defaultAlertSound : 'pixel_ping'
+      ),
+      customSoundPath,
+      customSoundUrl,
+      pixelAlertsEnabled: rawPulse?.pixelAlertsEnabled !== false,
+      voiceTranslateDefault: Boolean(rawPulse?.voiceTranslateDefault),
     },
     entries,
     reminders,
@@ -615,6 +645,29 @@ export async function cloudUpdateSettings(
   next: MobileWorkspaceState['settings']
 ): Promise<void> {
   const { supabase, user } = await requireSessionUser();
+  const { data: current } = await supabase
+    .from('user_settings')
+    .select('preferences')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  const existingPrefs =
+    current?.preferences &&
+    typeof current.preferences === 'object' &&
+    !Array.isArray(current.preferences)
+      ? (current.preferences as Record<string, unknown>)
+      : {};
+
+  const nextPrefs = {
+    ...existingPrefs,
+    pulse: {
+      defaultAlertSound: next.defaultAlertSound,
+      customSoundPath: next.customSoundPath,
+      pixelAlertsEnabled: next.pixelAlertsEnabled,
+      voiceTranslateDefault: next.voiceTranslateDefault,
+    },
+  };
+
   const { error } = await supabase
     .from('user_settings')
     .update({
@@ -624,9 +677,37 @@ export async function cloudUpdateSettings(
       in_app_notifications_enabled: next.inAppNotificationsEnabled,
       quiet_hours_start: next.quietHoursEnabled ? `${next.quietHoursStart}:00` : null,
       quiet_hours_end: next.quietHoursEnabled ? `${next.quietHoursEnd}:00` : null,
+      preferences: nextPrefs,
     })
     .eq('user_id', user.id);
   if (error) throw error;
+}
+
+export async function cloudUploadCustomAlertSound(
+  uri: string,
+  mimeType = 'audio/mp4',
+  fileName = 'custom-alert.m4a'
+): Promise<{ storagePath: string; signedUrl: string }> {
+  const { supabase, user } = await requireSessionUser();
+  const safeName = sanitizeFileName(fileName);
+  const storagePath = `${user.id}/sounds/${Date.now()}-${safeName}`;
+  const resp = await fetch(uri);
+  const buffer = await resp.arrayBuffer();
+  if (buffer.byteLength > 1_500_000) {
+    throw new Error('Custom alert clip must be 1.5 MB or smaller.');
+  }
+  const { error } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(storagePath, buffer, { contentType: mimeType, upsert: true });
+  if (error) throw error;
+
+  const { data: signed, error: signErr } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_EXPIRY_SECONDS);
+  if (signErr || !signed?.signedUrl) {
+    throw signErr ?? new Error('Unable to generate signed URL for alert sound.');
+  }
+  return { storagePath, signedUrl: signed.signedUrl };
 }
 
 async function syncTags(entryId: string, userId: string, tags: string[]): Promise<void> {
@@ -878,6 +959,8 @@ export async function cloudCreateReminder(
     snoozed_until: reminder.snoozedUntil,
     next_execution_at: reminder.nextExecutionAt,
     device_notification_id: reminder.deviceNotificationId ?? null,
+    alert_sound: reminder.alertSound ?? 'default',
+    custom_sound_path: reminder.customSoundPath ?? null,
   });
   if (error) throw error;
 

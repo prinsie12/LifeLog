@@ -24,11 +24,16 @@ import {
   cloudUpdateSettings,
   cloudUpdateSuggestion,
   cloudUploadAvatar,
+  cloudUploadCustomAlertSound,
   ensureUuid,
   fetchMobileCloudWorkspace,
   makeUuid,
   subscribeMobileWorkspaceRealtime,
 } from '../lib/cloud-sync';
+import {
+  normalizePulseAlertSound,
+  type PulseAlertSoundId,
+} from '../lib/alert-sounds';
 import {
   adjustForQuietHours,
   buildRecurrenceRule,
@@ -49,6 +54,7 @@ import {
 import { isMobileSupabaseConfigured, mobileSupabase } from '../lib/supabase';
 import { DARK_PALETTE, LIGHT_PALETTE, type LifelogPalette } from '../theme/tokens';
 import type {
+  ActivePixelAlert,
   DailyReflectionItem,
   EntryAttachmentItem,
   MilestoneItem,
@@ -187,6 +193,7 @@ interface WorkspaceContextValue {
     recurrence: RecurrenceFrequency;
     customIntervalDays?: number;
     entryId?: string | null;
+    alertSound?: PulseAlertSoundId;
   }) => void;
   updateReminder: (
     id: string,
@@ -197,8 +204,17 @@ interface WorkspaceContextValue {
       recurrence?: RecurrenceFrequency;
       customIntervalDays?: number;
       entryId?: string | null;
+      alertSound?: PulseAlertSoundId;
     }
   ) => void;
+  activePixelAlert: ActivePixelAlert | null;
+  previewPixelAlert: (opts?: { title?: string; body?: string; alertSound?: PulseAlertSoundId }) => void;
+  dismissPixelAlert: () => void;
+  uploadCustomAlertSound: (
+    uri: string,
+    mimeType?: string,
+    fileName?: string
+  ) => Promise<{ storagePath: string; signedUrl: string }>;
   snoozeReminder: (id: string, minutes: number) => void;
   completeReminder: (id: string, alsoCompleteActivity?: boolean) => void;
   dismissReminder: (id: string) => void;
@@ -248,6 +264,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   );
   const [reflectionOpen, setReflectionOpen] = React.useState(false);
   const [selectedEntryId, setSelectedEntryId] = React.useState<string | null>(null);
+  const [activePixelAlert, setActivePixelAlert] = React.useState<ActivePixelAlert | null>(null);
+  const seenAlertKeysRef = React.useRef<Set<string>>(new Set());
+  const mountedAtRef = React.useRef<number>(Date.now());
   const [toastText, setToastText] = React.useState<string | null>(null);
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -265,6 +284,151 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     configureLocalNotifications();
   }, []);
+
+  const dismissPixelAlert = React.useCallback(() => {
+    setActivePixelAlert(null);
+  }, []);
+
+  const previewPixelAlert = React.useCallback(
+    (opts?: { title?: string; body?: string; alertSound?: PulseAlertSoundId }) => {
+      const settings = stateRef.current.settings;
+      const chosenSound = normalizePulseAlertSound(
+        opts?.alertSound ?? settings.defaultAlertSound
+      );
+      setActivePixelAlert({
+        id: `preview-${Date.now()}`,
+        reminderId: null,
+        notificationId: null,
+        title: opts?.title ?? 'Review evening priorities',
+        body:
+          opts?.body ??
+          'This is how your LIFE PULSE pixel alert looks and sounds when a reminder is due.',
+        scheduledAt: new Date().toISOString(),
+        alertSound: chosenSound,
+        customSoundUrl: settings.customSoundUrl,
+        isPreview: true,
+      });
+    },
+    []
+  );
+
+  const uploadCustomAlertSound = React.useCallback(
+    async (uri: string, mimeType = 'audio/mp4', fileName = 'custom-alert.m4a') => {
+      if (cloudEnabled && stateRef.current.signedIn) {
+        const uploaded = await cloudUploadCustomAlertSound(uri, mimeType, fileName);
+        const merged = {
+          ...stateRef.current.settings,
+          defaultAlertSound: 'custom' as PulseAlertSoundId,
+          customSoundPath: uploaded.storagePath,
+          customSoundUrl: uploaded.signedUrl,
+        };
+        setState((prev) => ({ ...prev, settings: merged }));
+        await cloudUpdateSettings(merged);
+        showToast('Custom alert sound saved.');
+        return uploaded;
+      }
+      const merged = {
+        ...stateRef.current.settings,
+        defaultAlertSound: 'custom' as PulseAlertSoundId,
+        customSoundPath: uri,
+        customSoundUrl: uri,
+      };
+      setState((prev) => ({ ...prev, settings: merged }));
+      showToast('Custom alert sound saved locally.');
+      return { storagePath: uri, signedUrl: uri };
+    },
+    [cloudEnabled, showToast]
+  );
+
+  // Foreground Realtime + Due-Reminder Watcher for Animated Pixel-Matrix Alert Pop-Up
+  React.useEffect(() => {
+    if (!state.signedIn || !state.onboardingCompleted) return;
+    if (!state.settings.inAppNotificationsEnabled || !state.settings.pixelAlertsEnabled) return;
+
+    const checkAndTriggerAlerts = () => {
+      const current = stateRef.current;
+      const now = new Date();
+      const { deferred } = adjustForQuietHours(
+        now,
+        current.settings.quietHoursEnabled,
+        current.settings.quietHoursStart,
+        current.settings.quietHoursEnd
+      );
+      if (deferred) return;
+
+      // 1. Check newly arrived unread reminder notifications from Supabase Realtime / cloud worker
+      for (const notif of current.notifications) {
+        if (notif.readAt || notif.dismissedAt || !notif.reminderId) continue;
+        if (notif.title.startsWith('Scheduled:')) continue;
+        const createdMs = new Date(notif.createdAt).getTime();
+        if (Number.isNaN(createdMs) || createdMs < mountedAtRef.current - 5_000) continue;
+
+        const key = `notif:${notif.id}`;
+        if (seenAlertKeysRef.current.has(key)) continue;
+        seenAlertKeysRef.current.add(key);
+
+        const rem = current.reminders.find((r) => r.id === notif.reminderId);
+        const soundId = normalizePulseAlertSound(
+          rem?.alertSound ?? current.settings.defaultAlertSound
+        );
+        setActivePixelAlert({
+          id: key,
+          reminderId: notif.reminderId,
+          notificationId: notif.id,
+          title: rem?.title ?? notif.title,
+          body: notif.body || rem?.description || 'LIFE PULSE reminder is due now.',
+          scheduledAt: notif.createdAt,
+          alertSound: soundId,
+          customSoundUrl: current.settings.customSoundUrl,
+        });
+        return;
+      }
+
+      // 2. Check active scheduled/snoozed reminders crossing due time while app is foregrounded
+      const nowMs = now.getTime();
+      for (const rem of current.reminders) {
+        if (rem.status !== 'scheduled' && rem.status !== 'snoozed') continue;
+        const dueIso = rem.nextExecutionAt ?? rem.scheduledAt;
+        const dueMs = new Date(dueIso).getTime();
+        if (Number.isNaN(dueMs)) continue;
+        // Fire only for reminders that just came due within the last 2 minutes
+        if (dueMs <= nowMs && dueMs >= Math.max(mountedAtRef.current - 5_000, nowMs - 120_000)) {
+          const key = `due:${rem.id}:${dueIso}`;
+          if (seenAlertKeysRef.current.has(key)) continue;
+          seenAlertKeysRef.current.add(key);
+
+          const soundId = normalizePulseAlertSound(
+            rem.alertSound ?? current.settings.defaultAlertSound
+          );
+          setActivePixelAlert({
+            id: key,
+            reminderId: rem.id,
+            notificationId: null,
+            title: rem.title,
+            body: rem.description || 'Scheduled LIFE PULSE reminder.',
+            scheduledAt: dueIso,
+            alertSound: soundId,
+            customSoundUrl: current.settings.customSoundUrl,
+          });
+          return;
+        }
+      }
+    };
+
+    checkAndTriggerAlerts();
+    const interval = setInterval(checkAndTriggerAlerts, 5_000);
+    return () => clearInterval(interval);
+  }, [
+    state.signedIn,
+    state.onboardingCompleted,
+    state.notifications,
+    state.reminders,
+    state.settings.inAppNotificationsEnabled,
+    state.settings.pixelAlertsEnabled,
+    state.settings.quietHoursEnabled,
+    state.settings.quietHoursStart,
+    state.settings.quietHoursEnd,
+  ]);
 
   const hydrateFromCloud = React.useCallback(async () => {
     if (!mobileSupabase) return;
@@ -1295,6 +1459,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         recurrence?: RecurrenceFrequency;
         customIntervalDays?: number;
         entryId?: string | null;
+        alertSound?: PulseAlertSoundId;
       }
     ) => {
       const target = stateRef.current.reminders.find((r) => r.id === id);
@@ -1335,6 +1500,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
                   snoozedUntil: patch.scheduledAt ? null : r.snoozedUntil,
                   recurrenceRule: nextRule,
                   entryId: patch.entryId !== undefined ? patch.entryId : r.entryId,
+                  alertSound: patch.alertSound ?? r.alertSound,
                   deviceNotificationId: null,
                   updatedAt: nowIso,
                 }
@@ -1352,6 +1518,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             snoozed_until: patch.scheduledAt ? null : undefined,
             recurrence_rule: patch.recurrence !== undefined ? nextRule : undefined,
             entry_id: patch.entryId,
+            alert_sound: patch.alertSound,
             device_notification_id: null,
           })
       );
@@ -1364,6 +1531,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         quietHoursEnabled: settings.quietHoursEnabled,
         quietHoursStart: settings.quietHoursStart,
         quietHoursEnd: settings.quietHoursEnd,
+        alertSound: patch.alertSound ?? target.alertSound ?? settings.defaultAlertSound,
       }).then((res) => {
         if (!res.notificationId) return;
         setState((prev) => ({
@@ -1387,10 +1555,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       recurrence: RecurrenceFrequency;
       customIntervalDays?: number;
       entryId?: string | null;
+      alertSound?: PulseAlertSoundId;
     }) => {
       const nowIso = new Date().toISOString();
       const id = makeUuid();
       const settings = stateRef.current.settings;
+      const chosenSound = normalizePulseAlertSound(
+        input.alertSound ?? settings.defaultAlertSound
+      );
       const { scheduledDate, deferred } = adjustForQuietHours(
         new Date(input.scheduledAt),
         settings.quietHoursEnabled,
@@ -1412,6 +1584,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         snoozedUntil: null,
         nextExecutionAt: effectiveIso,
         deviceNotificationId: null,
+        alertSound: chosenSound,
+        customSoundPath: chosenSound === 'custom' ? settings.customSoundPath : null,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -1456,6 +1630,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         quietHoursEnabled: settings.quietHoursEnabled,
         quietHoursStart: settings.quietHoursStart,
         quietHoursEnd: settings.quietHoursEnd,
+        alertSound: chosenSound,
       }).then((res) => {
         if (!res.notificationId) return;
         setState((prev) => ({
@@ -1514,6 +1689,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           quietHoursEnabled: settings.quietHoursEnabled,
           quietHoursStart: settings.quietHoursStart,
           quietHoursEnd: settings.quietHoursEnd,
+          alertSound: target.alertSound ?? settings.defaultAlertSound,
         }).then((res) => {
           if (!res.notificationId) return;
           setState((prev) => ({
@@ -2086,6 +2262,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       saveDailyReflection,
       createReminder,
       updateReminder,
+      activePixelAlert,
+      previewPixelAlert,
+      dismissPixelAlert,
+      uploadCustomAlertSound,
       snoozeReminder,
       completeReminder,
       dismissReminder,
@@ -2150,6 +2330,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       saveDailyReflection,
       createReminder,
       updateReminder,
+      activePixelAlert,
+      previewPixelAlert,
+      dismissPixelAlert,
+      uploadCustomAlertSound,
       snoozeReminder,
       completeReminder,
       dismissReminder,

@@ -6,14 +6,23 @@ import {
   Check,
   Clock,
   Edit3,
+  Languages,
   Lightbulb,
+  Mic,
   Plus,
   Repeat,
   ShieldCheck,
+  Square,
   Trash2,
+  Volume2,
   X,
 } from 'lucide-react';
 import { useWorkspace } from '@/components/providers/workspace-provider';
+import {
+  playWebPulseAlertSound,
+  PULSE_ALERT_SOUNDS,
+  type PulseAlertSoundId,
+} from '@/lib/pulse/alert-sounds';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,6 +47,7 @@ export function LifePulseView() {
     openEntryDetail,
     createReminder,
     updateReminder,
+    previewPixelAlert,
     snoozeReminder,
     completeReminder,
     dismissReminder,
@@ -109,7 +119,152 @@ export function LifePulseView() {
   const [recurrence, setRecurrence] = React.useState<RecurrenceFrequency>('none');
   const [customIntervalDays, setCustomIntervalDays] = React.useState(3);
   const [linkedEntryId, setLinkedEntryId] = React.useState<string>('');
+  const [alertSound, setAlertSound] = React.useState<PulseAlertSoundId>(
+    state.settings.defaultAlertSound ?? 'pixel_ping'
+  );
   const [formError, setFormError] = React.useState<string | null>(null);
+
+  // Voice-to-Reminder state (MediaRecorder -> /api/ai/voice-reminder)
+  const [voiceRecording, setVoiceRecording] = React.useState(false);
+  const [voiceElapsedSec, setVoiceElapsedSec] = React.useState(0);
+  const [voiceBusy, setVoiceBusy] = React.useState(false);
+  const [translateVoice, setTranslateVoice] = React.useState(
+    Boolean(state.settings.voiceTranslateDefault)
+  );
+  const [voiceError, setVoiceError] = React.useState<string | null>(null);
+  const [voiceTranscript, setVoiceTranscript] = React.useState<{
+    originalTranscript: string;
+    detectedLanguage: string;
+    translatedText: string | null;
+    clarificationQuestion: string | null;
+  } | null>(null);
+  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const voiceChunksRef = React.useRef<Blob[]>([]);
+  const voiceTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (voiceTimerRef.current) window.clearInterval(voiceTimerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    };
+  }, []);
+
+  const handleToggleWebVoiceReminder = async () => {
+    setVoiceError(null);
+    if (voiceRecording) {
+      if (voiceTimerRef.current) {
+        window.clearInterval(voiceTimerRef.current);
+        voiceTimerRef.current = null;
+      }
+      mediaRecorderRef.current?.stop();
+      setVoiceRecording(false);
+      return;
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setVoiceError('Voice recording is not supported in this browser.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/mp4')
+          ? 'audio/mp4'
+          : '';
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+
+      voiceChunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) voiceChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(voiceChunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        });
+        if (blob.size < 64) {
+          setVoiceError('Voice recording was too short. Try again.');
+          return;
+        }
+        setVoiceBusy(true);
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+          try {
+            const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+            const base64 = dataUrl.includes(',') ? (dataUrl.split(',')[1] ?? '') : '';
+            const response = await fetch('/api/ai/voice-reminder', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({
+                audioBase64: base64,
+                mimeType: blob.type || 'audio/webm',
+                timezone: timeZone,
+                translationMode: translateVoice ? 'translate_english' : 'keep_original',
+                nowIso: new Date().toISOString(),
+              }),
+            });
+            const json = (await response.json().catch(() => ({}))) as {
+              error?: string;
+              originalTranscript?: string;
+              detectedLanguage?: string;
+              translatedText?: string | null;
+              title?: string;
+              description?: string;
+              scheduledAt?: string | null;
+              recurrence?: RecurrenceFrequency;
+              customIntervalDays?: number | null;
+              clarificationQuestion?: string | null;
+            };
+            if (!response.ok || !json.title || !json.originalTranscript) {
+              setVoiceError(json.error ?? 'Could not transcribe voice reminder.');
+              return;
+            }
+            setVoiceTranscript({
+              originalTranscript: json.originalTranscript,
+              detectedLanguage: json.detectedLanguage ?? 'unknown',
+              translatedText: json.translatedText ?? null,
+              clarificationQuestion: json.clarificationQuestion ?? null,
+            });
+            setTitle(json.title);
+            if (json.description) setDescription(json.description);
+            if (json.scheduledAt) {
+              setScheduledLocal(isoToLocalDateTimeInput(json.scheduledAt));
+            }
+            if (json.recurrence) setRecurrence(json.recurrence);
+            if (json.recurrence === 'custom' && json.customIntervalDays) {
+              setCustomIntervalDays(json.customIntervalDays);
+            }
+          } catch {
+            setVoiceError('Could not reach the voice reminder service.');
+          } finally {
+            setVoiceBusy(false);
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setVoiceElapsedSec(0);
+      setVoiceRecording(true);
+      voiceTimerRef.current = window.setInterval(() => {
+        setVoiceElapsedSec((s) => s + 1);
+      }, 1000);
+    } catch {
+      setVoiceError('Microphone access was denied. Check browser permissions to record.');
+    }
+  };
 
   const activeReminders = React.useMemo(
     () =>
@@ -156,12 +311,16 @@ export function LifePulseView() {
       recurrence,
       customIntervalDays: recurrence === 'custom' ? customIntervalDays : undefined,
       entryId: linkedEntryId || null,
+      alertSound,
     });
 
     setTitle('');
     setDescription('');
     setRecurrence('none');
     setLinkedEntryId('');
+    setAlertSound(state.settings.defaultAlertSound ?? 'pixel_ping');
+    setVoiceTranscript(null);
+    setVoiceError(null);
     setShowCreateForm(false);
   };
 
@@ -184,10 +343,26 @@ export function LifePulseView() {
           </p>
         </div>
 
-        <Button type="button" size="sm" onClick={() => setShowCreateForm((v) => !v)}>
-          <Plus className="size-4" aria-hidden="true" />
-          {showCreateForm ? 'Close form' : 'New reminder'}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              previewPixelAlert({
+                title: title.trim() || 'Test LIFE PULSE alert',
+                alertSound,
+              })
+            }
+          >
+            <Bell className="size-3.5" aria-hidden="true" />
+            Preview alert
+          </Button>
+          <Button type="button" size="sm" onClick={() => setShowCreateForm((v) => !v)}>
+            <Plus className="size-4" aria-hidden="true" />
+            {showCreateForm ? 'Close form' : 'New reminder'}
+          </Button>
+        </div>
       </header>
 
       {/* New Reminder Form */}
@@ -198,6 +373,68 @@ export function LifePulseView() {
         >
           <h2 className="text-sm font-semibold text-ink">Schedule a reminder</h2>
           {formError && <Alert variant="error">{formError}</Alert>}
+
+          {/* Voice-to-Reminder Strip */}
+          <div className="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={voiceRecording ? 'destructive' : 'primary'}
+                  disabled={voiceBusy}
+                  onClick={() => void handleToggleWebVoiceReminder()}
+                >
+                  {voiceRecording ? (
+                    <Square className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <Mic className="size-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {voiceBusy
+                      ? 'Transcribing...'
+                      : voiceRecording
+                        ? `Stop (${voiceElapsedSec}s)`
+                        : 'Speak reminder'}
+                  </span>
+                </Button>
+                <span className="text-xs text-ink-muted">
+                  Speak in any language — review before saving
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setTranslateVoice((v) => !v)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+                  translateVoice
+                    ? 'border-ink bg-surface-muted text-ink'
+                    : 'border-line bg-surface text-ink-secondary hover:text-ink'
+                )}
+              >
+                <Languages className="size-3.5" aria-hidden="true" />
+                <span>{translateVoice ? 'Translate: English' : 'Keep spoken language'}</span>
+              </button>
+            </div>
+
+            {voiceError && <Alert variant="warning">{voiceError}</Alert>}
+
+            {voiceTranscript && (
+              <div className="rounded-md border border-line bg-surface px-3 py-2 text-xs space-y-1">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                  Transcript ({voiceTranscript.detectedLanguage}) · Pre-filled below for your review
+                </p>
+                <p className="text-ink">&ldquo;{voiceTranscript.originalTranscript}&rdquo;</p>
+                {voiceTranscript.translatedText && (
+                  <p className="text-ink-secondary">English: {voiceTranscript.translatedText}</p>
+                )}
+                {voiceTranscript.clarificationQuestion && (
+                  <p className="text-ink-muted">{voiceTranscript.clarificationQuestion}</p>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
@@ -269,6 +506,38 @@ export function LifePulseView() {
                   </option>
                 ))}
               </Select>
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="rem-sound">Alert sound</Label>
+              <div className="flex items-center gap-2">
+                <Select
+                  id="rem-sound"
+                  value={alertSound}
+                  onChange={(e) => setAlertSound(e.target.value as PulseAlertSoundId)}
+                  className="flex-1"
+                >
+                  {PULSE_ALERT_SOUNDS.filter(
+                    (s) => s.id !== 'custom' || Boolean(state.settings.customSoundUrl)
+                  ).map((sound) => (
+                    <option key={sound.id} value={sound.id}>
+                      {sound.label} — {sound.description}
+                    </option>
+                  ))}
+                </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    void playWebPulseAlertSound(alertSound, state.settings.customSoundUrl)
+                  }
+                  aria-label="Preview alert sound"
+                >
+                  <Volume2 className="size-4" aria-hidden="true" />
+                  Test
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">

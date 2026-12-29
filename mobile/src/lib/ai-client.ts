@@ -220,3 +220,34 @@ export function callMobileDecideSuggestion(suggestionId: string, decision: 'appr
     body: { decision },
   });
 }
+
+export interface MobileVoiceReminderResult {
+  originalTranscript: string;
+  detectedLanguage: string;
+  translatedText: string | null;
+  translationMode: 'keep_original' | 'translate_english';
+  title: string;
+  description: string;
+  scheduledAt: string | null;
+  recurrence: 'none' | 'daily' | 'weekly' | 'monthly' | 'custom';
+  customIntervalDays: number | null;
+  isAmbiguousDate: boolean;
+  clarificationQuestion: string | null;
+  provider: string;
+  model: string;
+}
+
+export function callMobileVoiceReminder(input: {
+  audioBase64: string;
+  mimeType: string;
+  timezone: string;
+  translationMode: 'keep_original' | 'translate_english';
+}) {
+  return callServerAi<MobileVoiceReminderResult>('/api/ai/voice-reminder', {
+    method: 'POST',
+    body: {
+      ...input,
+      nowIso: new Date().toISOString(),
+    },
+  });
+}

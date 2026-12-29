@@ -29,7 +29,17 @@
     },
     "plugins": [
       "expo-audio",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/gentle_chime.wav",
+            "./assets/sounds/crisp_bell.wav",
+            "./assets/sounds/pixel_ping.wav"
+          ]
+        }
+      ]
     ]
   }
 }

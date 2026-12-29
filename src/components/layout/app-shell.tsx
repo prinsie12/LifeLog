@@ -22,6 +22,7 @@ import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { ToastViewport } from '@/components/layout/toast-viewport';
 import { useWorkspace } from '@/components/providers/workspace-provider';
 import { EntryDetailDrawer } from '@/components/timeline/entry-detail-drawer';
+import { PixelPulseAlert } from '@/components/reminders/pixel-pulse-alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { signOutAction } from '@/features/auth/actions';
@@ -245,6 +246,7 @@ export function AppShell({ children }: AppShellProps) {
       </nav>
 
       {/* Global Overlays */}
+      <PixelPulseAlert />
       <QuickCaptureModal />
       <DailyReflectionModal />
       <EntryDetailDrawer />

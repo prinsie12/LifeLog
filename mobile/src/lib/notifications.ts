@@ -13,6 +13,12 @@ import { setNotificationHandler } from 'expo-notifications/build/NotificationsHa
 import scheduleNotificationAsync from 'expo-notifications/build/scheduleNotificationAsync';
 import setNotificationChannelAsync from 'expo-notifications/build/setNotificationChannelAsync';
 import { Platform } from 'react-native';
+import {
+  getAndroidChannelIdForSound,
+  getNativeSoundFileForSound,
+  normalizePulseAlertSound,
+  type PulseAlertSoundId,
+} from './alert-sounds';
 import { adjustForQuietHours } from './dates';
 
 let handlerConfigured = false;
@@ -35,12 +41,66 @@ export function configureLocalNotifications() {
   }
 
   if (Platform.OS === 'android') {
-    setNotificationChannelAsync('lifelog-reminders', {
-      name: 'LIFE PULSE Reminders',
-      importance: AndroidImportance.HIGH,
-      vibrationPattern: [0, 200, 150, 200],
-      lightColor: '#0A0A0A',
-    }).catch(() => {});
+    const channels: Array<{
+      id: string;
+      name: string;
+      importance: AndroidImportance;
+      sound?: string | null;
+      vibrationPattern?: number[];
+    }> = [
+      {
+        id: 'lifelog-reminders-default',
+        name: 'LIFE PULSE · Standard Alert',
+        importance: AndroidImportance.HIGH,
+        sound: 'default',
+        vibrationPattern: [0, 200, 150, 200],
+      },
+      {
+        id: 'lifelog-reminders-chime',
+        name: 'LIFE PULSE · Gentle Chime',
+        importance: AndroidImportance.HIGH,
+        sound: 'gentle_chime.wav',
+        vibrationPattern: [0, 140, 100, 140],
+      },
+      {
+        id: 'lifelog-reminders-bell',
+        name: 'LIFE PULSE · Crisp Bell',
+        importance: AndroidImportance.HIGH,
+        sound: 'crisp_bell.wav',
+        vibrationPattern: [0, 200, 120, 200],
+      },
+      {
+        id: 'lifelog-reminders-pixel',
+        name: 'LIFE PULSE · Pixel Ping',
+        importance: AndroidImportance.HIGH,
+        sound: 'pixel_ping.wav',
+        vibrationPattern: [0, 80, 70, 80, 70, 140],
+      },
+      {
+        id: 'lifelog-reminders-vibrate',
+        name: 'LIFE PULSE · Vibrate Only',
+        importance: AndroidImportance.HIGH,
+        sound: null,
+        vibrationPattern: [0, 220, 140, 220],
+      },
+      {
+        id: 'lifelog-reminders-silent',
+        name: 'LIFE PULSE · Silent',
+        importance: AndroidImportance.DEFAULT,
+        sound: null,
+      },
+    ];
+
+    for (const ch of channels) {
+      setNotificationChannelAsync(ch.id, {
+        name: ch.name,
+        importance: ch.importance,
+        sound: ch.sound,
+        vibrationPattern: ch.vibrationPattern,
+        enableVibrate: ch.id !== 'lifelog-reminders-silent',
+        lightColor: '#0A0A0A',
+      }).catch(() => {});
+    }
   }
 }
 
@@ -65,6 +125,7 @@ export async function scheduleDeviceReminder(input: {
   quietHoursEnabled: boolean;
   quietHoursStart: string;
   quietHoursEnd: string;
+  alertSound?: PulseAlertSoundId | null;
 }): Promise<{
   notificationId: string | null;
   effectiveDateIso: string;
@@ -108,16 +169,21 @@ export async function scheduleDeviceReminder(input: {
     };
   }
 
+  const soundId = normalizePulseAlertSound(input.alertSound);
+  const channelId = getAndroidChannelIdForSound(soundId);
+  const nativeSound = getNativeSoundFileForSound(soundId);
+
   try {
     const id = await scheduleNotificationAsync({
       content: {
         title: `LIFELOG · ${input.title}`,
         body: input.body || 'Scheduled LIFE PULSE reminder.',
-        sound: true,
+        sound: nativeSound,
       },
       trigger: {
         type: SchedulableTriggerInputTypes.DATE,
         date: scheduledDate,
+        ...(Platform.OS === 'android' ? { channelId } : {}),
       },
     });
     return {

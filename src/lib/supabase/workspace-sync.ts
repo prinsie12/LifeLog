@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  ALLOWED_CUSTOM_SOUND_MIME_TYPES,
+  MAX_CUSTOM_SOUND_BYTES,
+  normalizePulseAlertSound,
+  type PulseAlertSoundId,
+} from '@/lib/pulse/alert-sounds';
 import { createClient } from '@/lib/supabase/client';
 import type { Database, Json } from '@/types/database';
 import type {
@@ -281,6 +287,8 @@ export async function fetchSupabaseWorkspaceData(
     source: row.source as ReminderSource,
     snoozedUntil: row.snoozed_until,
     nextExecutionAt: row.next_execution_at,
+    alertSound: normalizePulseAlertSound(row.alert_sound),
+    customSoundPath: row.custom_sound_path ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -375,6 +383,32 @@ export async function fetchSupabaseWorkspaceData(
       }
     : baseProfile;
 
+  const rawPrefs =
+    settingsRes.data?.preferences &&
+    typeof settingsRes.data.preferences === 'object' &&
+    !Array.isArray(settingsRes.data.preferences)
+      ? (settingsRes.data.preferences as Record<string, unknown>)
+      : {};
+  const rawPulse =
+    rawPrefs.pulse && typeof rawPrefs.pulse === 'object' && !Array.isArray(rawPrefs.pulse)
+      ? (rawPrefs.pulse as Record<string, unknown>)
+      : null;
+  const customSoundPath =
+    typeof rawPulse?.customSoundPath === 'string' && rawPulse.customSoundPath.trim().length > 0
+      ? rawPulse.customSoundPath.trim()
+      : null;
+  let customSoundUrl: string | null = null;
+  if (customSoundPath) {
+    try {
+      const { data: signedSound } = await supabase.storage
+        .from(MEDIA_BUCKET)
+        .createSignedUrl(customSoundPath, SIGNED_URL_EXPIRY_SECONDS);
+      customSoundUrl = signedSound?.signedUrl ?? null;
+    } catch {
+      customSoundUrl = null;
+    }
+  }
+
   const liveSettings: WorkspaceSettings = settingsRes.data
     ? {
         theme:
@@ -392,6 +426,15 @@ export async function fetchSupabaseWorkspaceData(
         ),
         quietHoursStart: settingsRes.data.quiet_hours_start?.slice(0, 5) ?? '22:00',
         quietHoursEnd: settingsRes.data.quiet_hours_end?.slice(0, 5) ?? '07:00',
+        defaultAlertSound: normalizePulseAlertSound(
+          typeof rawPulse?.defaultAlertSound === 'string'
+            ? rawPulse.defaultAlertSound
+            : 'pixel_ping'
+        ),
+        customSoundPath,
+        customSoundUrl,
+        pixelAlertsEnabled: rawPulse?.pixelAlertsEnabled !== false,
+        voiceTranslateDefault: Boolean(rawPulse?.voiceTranslateDefault),
       }
     : baseSettings;
 
@@ -685,6 +728,8 @@ export async function persistCreateReminder(
     source: reminder.source,
     snoozed_until: reminder.snoozedUntil,
     next_execution_at: reminder.nextExecutionAt,
+    alert_sound: reminder.alertSound ?? 'default',
+    custom_sound_path: reminder.customSoundPath ?? null,
   });
   if (error) throw error;
 
@@ -727,6 +772,95 @@ export async function persistUpdateReminder(
       delivered_at: deliveryLog.deliveredAt ?? new Date().toISOString(),
     });
   }
+}
+
+export async function persistPulsePreferences(patch: {
+  defaultAlertSound?: PulseAlertSoundId;
+  customSoundPath?: string | null;
+  pixelAlertsEnabled?: boolean;
+  voiceTranslateDefault?: boolean;
+}): Promise<void> {
+  const supabase = createClient();
+  const userId = await getAuthenticatedUserId();
+
+  const { data: current, error: readErr } = await supabase
+    .from('user_settings')
+    .select('preferences')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (readErr) throw readErr;
+
+  const existingPrefs =
+    current?.preferences &&
+    typeof current.preferences === 'object' &&
+    !Array.isArray(current.preferences)
+      ? (current.preferences as Record<string, unknown>)
+      : {};
+  const existingPulse =
+    existingPrefs.pulse &&
+    typeof existingPrefs.pulse === 'object' &&
+    !Array.isArray(existingPrefs.pulse)
+      ? (existingPrefs.pulse as Record<string, unknown>)
+      : {};
+
+  const nextPrefs = {
+    ...existingPrefs,
+    pulse: {
+      ...existingPulse,
+      ...(patch.defaultAlertSound !== undefined
+        ? { defaultAlertSound: patch.defaultAlertSound }
+        : {}),
+      ...(patch.customSoundPath !== undefined ? { customSoundPath: patch.customSoundPath } : {}),
+      ...(patch.pixelAlertsEnabled !== undefined
+        ? { pixelAlertsEnabled: patch.pixelAlertsEnabled }
+        : {}),
+      ...(patch.voiceTranslateDefault !== undefined
+        ? { voiceTranslateDefault: patch.voiceTranslateDefault }
+        : {}),
+    },
+  };
+
+  const { error } = await supabase
+    .from('user_settings')
+    .update({ preferences: nextPrefs as unknown as NonNullable<Json> })
+    .eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function uploadCustomPulseSoundFile(
+  file: File
+): Promise<{ storagePath: string; signedUrl: string }> {
+  const mime = (file.type || 'audio/mpeg').toLowerCase();
+  if (!ALLOWED_CUSTOM_SOUND_MIME_TYPES.has(mime)) {
+    throw new Error('Please upload an MP3, WAV, M4A, WebM, or OGG audio clip.');
+  }
+  if (file.size <= 0 || file.size > MAX_CUSTOM_SOUND_BYTES) {
+    throw new Error('Custom alert clip must be 1.5 MB or smaller.');
+  }
+
+  const supabase = createClient();
+  const userId = await getAuthenticatedUserId();
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'alert.mp3';
+  const storagePath = `${userId}/sounds/${Date.now()}-${safeName}`;
+
+  const { error } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(storagePath, file, { contentType: mime, upsert: true });
+  if (error) throw error;
+
+  const { data: signed, error: signErr } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_EXPIRY_SECONDS);
+  if (signErr || !signed?.signedUrl) {
+    throw signErr ?? new Error('Unable to create signed URL for custom alert sound.');
+  }
+
+  await persistPulsePreferences({
+    defaultAlertSound: 'custom',
+    customSoundPath: storagePath,
+  });
+
+  return { storagePath, signedUrl: signed.signedUrl };
 }
 
 export async function persistDeleteReminder(id: string): Promise<void> {

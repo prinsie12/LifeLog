@@ -21,6 +21,7 @@ import {
 import { DailyReflectionModal } from './src/components/DailyReflectionModal';
 import { EntryDetailModal } from './src/components/EntryDetailModal';
 import { GlassBackdrop } from './src/components/GlassBackdrop';
+import { PixelPulseAlert } from './src/components/PixelPulseAlert';
 import { QuickCaptureModal } from './src/components/QuickCaptureModal';
 import {
   useWorkspace,
@@ -513,6 +514,7 @@ function LifelogShell() {
       </Modal>
 
       {/* Global Overlays */}
+      <PixelPulseAlert />
       <QuickCaptureModal />
       <DailyReflectionModal />
       <EntryDetailModal />
