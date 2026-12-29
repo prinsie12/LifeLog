@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AtSign, Eye, EyeOff, Lock, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { LifelogMark } from '@/components/brand/lifelog-logo';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -64,11 +65,14 @@ export function SignUpForm({ localPreviewMode = false }: SignUpFormProps) {
 
   return (
     <div className="space-y-5">
-      <div className="space-y-1 text-center">
-        <h1 className="text-[17px] font-semibold tracking-tight text-ink">
-          Create your account.
-        </h1>
-        <p className="text-xs text-ink-secondary">Start your LIFELOG journey.</p>
+      <div className="flex flex-col items-center space-y-2.5 text-center">
+        <LifelogMark className="size-12" />
+        <div className="space-y-1">
+          <h1 className="text-[17px] font-semibold tracking-tight text-ink">
+            Create your account.
+          </h1>
+          <p className="text-xs text-ink-secondary">Start your LIFELOG journey.</p>
+        </div>
       </div>
 
       {localPreviewMode && (

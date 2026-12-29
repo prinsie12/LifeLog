@@ -37,6 +37,8 @@ import type {
 
 const LIFELOG_LOGO_LIGHT = require('../../assets/lifelog_logo.png');
 const LIFELOG_LOGO_DARK = require('../../assets/lifelog_logo_dark.png');
+const LIFELOG_MARK_LIGHT = require('../../assets/lifelog-mark.png');
+const LIFELOG_MARK_DARK = require('../../assets/lifelog-mark-dark.png');
 
 const COMMON_TIMEZONES = [
   'Asia/Manila',
@@ -915,11 +917,17 @@ export function AuthOnboardingScreen() {
             {activeScreen === 5 && (
               <View style={styles.fullScreenStep}>
                 <View style={styles.formStage}>
-                  <View style={styles.screenHeaderLeft}>
-                    <Text style={[styles.screenTitleLeft, { color: palette.ink }]}>
+                  <View style={styles.authMarkHeader}>
+                    <Image
+                      source={palette.mode === 'dark' ? LIFELOG_MARK_DARK : LIFELOG_MARK_LIGHT}
+                      style={styles.authMarkImg}
+                      resizeMode="contain"
+                      accessibilityLabel="LIFELOG"
+                    />
+                    <Text style={[styles.heroTitle, { color: palette.ink }]}>
                       {authTab === 'signup' ? 'Create your account.' : 'Sign in to LIFELOG.'}
                     </Text>
-                    <Text style={[styles.screenSubLeft, { color: palette.inkSecondary }]}>
+                    <Text style={[styles.heroSub, { color: palette.inkSecondary }]}>
                       {authTab === 'signup'
                         ? 'Start your LIFELOG journey.'
                         : 'Access your private timeline and memories.'}
@@ -2192,6 +2200,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   centerHeader: { alignItems: 'center', gap: 8, marginBottom: 8 },
+  authMarkHeader: { alignItems: 'center', gap: 8, marginBottom: 8 },
+  authMarkImg: { width: 64, height: 64, marginBottom: 4 },
   screenHeaderLeft: { gap: 6, marginBottom: 6 },
   screenTitleLeft: { fontSize: 26, fontWeight: '800', letterSpacing: -0.6 },
   screenSubLeft: { fontSize: 14.5, lineHeight: 21 },
