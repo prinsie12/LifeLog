@@ -35,8 +35,8 @@ import type {
   ThemePreference,
 } from '../types/domain';
 
-const LIFELOG_LOGO_LIGHT = require('../../assets/lifelog-logo.png');
-const LIFELOG_LOGO_DARK = require('../../assets/lifelog-logo-dark.png');
+const LIFELOG_MARK_LIGHT = require('../../assets/lifelog-mark.png');
+const LIFELOG_MARK_DARK = require('../../assets/lifelog-mark-dark.png');
 
 const COMMON_TIMEZONES = [
   'Asia/Manila',
@@ -739,11 +739,12 @@ export function AuthOnboardingScreen() {
               <View style={styles.fullScreenStep}>
                 <View style={styles.heroStage}>
                   <Image
-                    source={palette.mode === 'dark' ? LIFELOG_LOGO_DARK : LIFELOG_LOGO_LIGHT}
+                    source={palette.mode === 'dark' ? LIFELOG_MARK_DARK : LIFELOG_MARK_LIGHT}
                     accessibilityLabel="LIFELOG"
                     resizeMode="contain"
                     style={styles.welcomeLogoImg}
                   />
+                  <Text style={[styles.welcomeWordmark, { color: palette.ink }]}>LIFELOG</Text>
                   <Text style={[styles.heroTitle, { color: palette.ink }]}>
                     Your life, remembered.
                   </Text>
@@ -2123,9 +2124,9 @@ const styles = StyleSheet.create({
   alertBox: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 12 },
   alertText: { fontSize: 13, fontWeight: '600', lineHeight: 19 },
   welcomeLogoImg: {
-    width: 210,
-    height: 150,
-    marginBottom: 14,
+    width: 112,
+    height: 112,
+    marginBottom: 8,
   },
   welcomeCircle: {
     width: 84,

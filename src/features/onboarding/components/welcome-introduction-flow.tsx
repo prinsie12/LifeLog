@@ -155,7 +155,7 @@ export function WelcomeIntroductionFlow({
               />
 
               <div className="relative z-10 mx-auto flex max-w-md flex-col items-center text-center space-y-7">
-                <LifeLogFullLogo className="w-40 sm:w-48" alt="LIFELOG" />
+                <LifeLogFullLogo alt="LIFELOG" />
 
                 <div className="space-y-2.5">
                   <h1

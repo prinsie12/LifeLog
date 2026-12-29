@@ -33,7 +33,7 @@ export function LifeLogMark({
 }
 
 /**
- * LIFELOG full vertical lockup (ribbon mark + wordmark) for hero / welcome surfaces.
+ * LIFELOG vertical hero lockup (high-res icon mark + crisp wordmark).
  */
 export function LifeLogFullLogo({
   className,
@@ -43,19 +43,11 @@ export function LifeLogFullLogo({
   alt?: string;
 }) {
   return (
-    <span className={cn('relative inline-flex shrink-0 items-center justify-center', className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/icons/lifelog-logo.png"
-        alt={alt}
-        className="h-auto w-full object-contain dark:hidden"
-      />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/icons/lifelog-logo-dark.png"
-        alt={alt}
-        className="hidden h-auto w-full object-contain dark:block"
-      />
+    <span className={cn('inline-flex flex-col items-center gap-3', className)}>
+      <LifeLogMark className="size-24 sm:size-28" alt={alt} />
+      <span className="text-xl sm:text-2xl font-extrabold tracking-[0.22em] text-ink">
+        LIFELOG
+      </span>
     </span>
   );
 }
