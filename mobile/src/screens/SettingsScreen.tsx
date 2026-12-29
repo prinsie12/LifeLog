@@ -47,6 +47,7 @@ export function SettingsScreen() {
     syncing,
     state,
     palette,
+    authUpdatePassword,
     refreshCloudWorkspace,
     deleteCloudAccount,
     updateProfile,
@@ -59,6 +60,9 @@ export function SettingsScreen() {
 
   const [name, setName] = React.useState(state.profile.displayName);
   const [timezone, setTimezone] = React.useState(state.profile.timezone);
+  const [newPassword, setNewPassword] = React.useState('');
+  const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [updatingPassword, setUpdatingPassword] = React.useState(false);
   const [exporting, setExporting] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = React.useState('');
@@ -438,6 +442,72 @@ export function SettingsScreen() {
 
         {cloudEnabled && (
           <>
+            <View style={[styles.divider, { backgroundColor: palette.line }]} />
+            <Text style={[styles.monoSection, { color: palette.inkMuted }]}>
+              CHANGE PASSWORD
+            </Text>
+            <TextInput
+              value={newPassword}
+              onChangeText={setNewPassword}
+              secureTextEntry
+              placeholder="New password (min 10 characters)"
+              placeholderTextColor={palette.inkMuted}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surfaceElevated,
+                  borderColor: palette.line,
+                  color: palette.ink,
+                },
+              ]}
+            />
+            <TextInput
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              secureTextEntry
+              placeholder="Confirm new password"
+              placeholderTextColor={palette.inkMuted}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surfaceElevated,
+                  borderColor: palette.line,
+                  color: palette.ink,
+                },
+              ]}
+            />
+            <Pressable
+              disabled={updatingPassword}
+              onPress={async () => {
+                if (newPassword.length < 10) {
+                  Alert.alert('Password Too Short', 'Use at least 10 characters.');
+                  return;
+                }
+                if (newPassword !== confirmPassword) {
+                  Alert.alert('Mismatch', 'Passwords do not match.');
+                  return;
+                }
+                setUpdatingPassword(true);
+                const res = await authUpdatePassword(newPassword);
+                setUpdatingPassword(false);
+                if (!res.ok) {
+                  Alert.alert('Update Failed', res.error ?? 'Could not update password.');
+                } else {
+                  setNewPassword('');
+                  setConfirmPassword('');
+                }
+              }}
+              style={[
+                styles.outlineBtn,
+                { borderColor: palette.lineStrong, backgroundColor: palette.surfaceElevated },
+              ]}
+            >
+              <Ionicons name="key-outline" size={16} color={palette.ink} />
+              <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '700' }}>
+                {updatingPassword ? 'Updating password...' : 'Update password'}
+              </Text>
+            </Pressable>
+
             <View style={[styles.divider, { backgroundColor: palette.line }]} />
             <Pressable
               onPress={() => {

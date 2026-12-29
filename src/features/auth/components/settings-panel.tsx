@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useWorkspace } from '@/components/providers/workspace-provider';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -78,6 +79,7 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   const router = useRouter();
   const { setTheme } = useTheme();
+  const { updateProfile, updateSettings } = useWorkspace();
 
   // 1. Profile & Timezone Form
   const [profileResult, setProfileResult] = React.useState<ActionResult | null>(null);
@@ -102,6 +104,13 @@ export function SettingsPanel({
     startProfileTransition(async () => {
       const result = await updateProfileSettingsAction(values);
       setProfileResult(result);
+      if (result.ok) {
+        updateProfile({
+          displayName: values.displayName.trim(),
+          timezone: values.timezone,
+        });
+        router.refresh();
+      }
     });
   };
 
@@ -121,6 +130,10 @@ export function SettingsPanel({
     startThemeTransition(async () => {
       const result = await updateAppearanceSettingsAction({ theme: nextTheme });
       setThemeResult(result);
+      if (result.ok) {
+        updateSettings({ theme: nextTheme });
+        router.refresh();
+      }
     });
   };
 
@@ -229,6 +242,16 @@ export function SettingsPanel({
       };
       const result = await updateNotificationSettingsAction(payload);
       setNotifResult(result);
+      if (result.ok) {
+        updateSettings({
+          inAppNotificationsEnabled: payload.inAppNotificationsEnabled,
+          webPushEnabled: payload.webPushEnabled,
+          quietHoursEnabled: payload.quietHoursEnabled,
+          quietHoursStart: payload.quietHoursStart ?? '22:00',
+          quietHoursEnd: payload.quietHoursEnd ?? '07:00',
+        });
+        router.refresh();
+      }
     });
   };
 
@@ -248,6 +271,13 @@ export function SettingsPanel({
     startAiTransition(async () => {
       const result = await updateAiSettingsAction(values);
       setAiResult(result);
+      if (result.ok) {
+        updateSettings({
+          aiEnabled: values.aiEnabled,
+          audioTranscriptionConsent: values.audioTranscriptionConsent,
+        });
+        router.refresh();
+      }
     });
   };
 

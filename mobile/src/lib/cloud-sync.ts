@@ -2,8 +2,10 @@ import { callMobileDecideSuggestion } from './ai-client';
 import { mobileSupabase } from './supabase';
 import type {
   ContextualSuggestionItem,
+  DailyReflectionItem,
   EntryAttachmentItem,
   GoalItem,
+  MilestoneItem,
   MobileWorkspaceState,
   NotificationItem,
   ReminderDeliveryLogItem,
@@ -29,6 +31,8 @@ const MOBILE_REALTIME_TABLES = [
   'reminder_logs',
   'notifications',
   'goals',
+  'milestones',
+  'daily_reflections',
   'ai_suggestions',
 ] as const;
 
@@ -131,6 +135,8 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
     logsRes,
     notifsRes,
     goalsRes,
+    milestonesRes,
+    reflectionsRes,
     suggestionsRes,
   ] = await Promise.all([
     supabase.from('profiles').select('*').eq('user_id', userId).maybeSingle(),
@@ -167,6 +173,17 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: false }),
+    supabase
+      .from('milestones')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('daily_reflections')
+      .select('*')
+      .eq('user_id', userId)
+      .order('reflection_date', { ascending: false })
+      .limit(90),
     supabase
       .from('ai_suggestions')
       .select('*')
@@ -318,8 +335,37 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
     updatedAt: row.updated_at as string,
   }));
 
+  const milestones: MilestoneItem[] = (milestonesRes.data ?? []).map((row) => ({
+    id: row.id as string,
+    goalId: (row.goal_id as string | null) ?? null,
+    entryId: (row.entry_id as string | null) ?? null,
+    title: row.title as string,
+    status:
+      row.status === 'achieved' || row.status === 'archived'
+        ? (row.status as MilestoneItem['status'])
+        : 'planned',
+    targetDate: (row.target_date as string | null) ?? null,
+    achievedAt: (row.achieved_at as string | null) ?? null,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+  }));
+
+  const dailyReflections: DailyReflectionItem[] = (reflectionsRes.data ?? []).map((row) => ({
+    id: row.id as string,
+    entryId: (row.entry_id as string | null) ?? null,
+    reflectionDate: row.reflection_date as string,
+    responses: Array.isArray(row.responses)
+      ? (row.responses as Array<{ prompt: string; answer: string }>)
+      : [],
+    moodScore: typeof row.mood_score === 'number' ? row.mood_score : null,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+  }));
+
   const suggestions: ContextualSuggestionItem[] = (suggestionsRes.data ?? []).map((row) => ({
     id: row.id as string,
+    actionType: typeof row.action_type === 'string' ? row.action_type : undefined,
+    executionStatus: typeof row.execution_status === 'string' ? row.execution_status : undefined,
     status: row.status as ContextualSuggestionItem['status'],
     title: row.title as string,
     rationale: (row.rationale as string) ?? '',
@@ -355,6 +401,8 @@ export async function fetchMobileCloudWorkspace(): Promise<MobileWorkspaceState>
     notifications,
     suggestions,
     goals,
+    milestones,
+    dailyReflections,
   };
 }
 
@@ -565,6 +613,32 @@ export async function cloudUpdateEntry(
   }
 }
 
+export async function cloudDeleteAttachment(attachmentId: string): Promise<void> {
+  const { supabase, user } = await requireSessionUser();
+  const { data: existing, error: fetchErr } = await supabase
+    .from('entry_attachments')
+    .select('id, storage_path')
+    .eq('id', attachmentId)
+    .eq('user_id', user.id)
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+  if (!existing) return;
+
+  if (typeof existing.storage_path === 'string' && existing.storage_path.length > 0) {
+    const { error: storageErr } = await supabase.storage
+      .from(MEDIA_BUCKET)
+      .remove([existing.storage_path]);
+    if (storageErr) throw storageErr;
+  }
+
+  const { error: deleteErr } = await supabase
+    .from('entry_attachments')
+    .delete()
+    .eq('id', attachmentId)
+    .eq('user_id', user.id);
+  if (deleteErr) throw deleteErr;
+}
+
 export async function cloudDeleteEntry(id: string): Promise<void> {
   const { supabase, user } = await requireSessionUser();
   const { data: attachments } = await supabase
@@ -773,6 +847,44 @@ export async function cloudDeleteGoal(id: string): Promise<void> {
   const { supabase, user } = await requireSessionUser();
   const { error } = await supabase
     .from('goals')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', user.id);
+  if (error) throw error;
+}
+
+export async function cloudCreateMilestone(milestone: MilestoneItem): Promise<void> {
+  const { supabase, user } = await requireSessionUser();
+  const { error } = await supabase.from('milestones').insert({
+    id: milestone.id,
+    user_id: user.id,
+    goal_id: milestone.goalId,
+    entry_id: milestone.entryId,
+    title: milestone.title,
+    status: milestone.status,
+    target_date: milestone.targetDate,
+    achieved_at: milestone.achievedAt,
+  });
+  if (error) throw error;
+}
+
+export async function cloudUpdateMilestone(
+  id: string,
+  patch: Record<string, unknown>
+): Promise<void> {
+  const { supabase, user } = await requireSessionUser();
+  const { error } = await supabase
+    .from('milestones')
+    .update(patch)
+    .eq('id', id)
+    .eq('user_id', user.id);
+  if (error) throw error;
+}
+
+export async function cloudDeleteMilestone(id: string): Promise<void> {
+  const { supabase, user } = await requireSessionUser();
+  const { error } = await supabase
+    .from('milestones')
     .delete()
     .eq('id', id)
     .eq('user_id', user.id);

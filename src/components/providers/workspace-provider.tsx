@@ -13,14 +13,18 @@ import {
   persistAtomicDailyReflection,
   persistCreateEntry,
   persistCreateGoal,
+  persistCreateMilestone,
   persistCreateReminder,
+  persistDeleteAttachment,
   persistDeleteEntry,
   persistDeleteGoal,
+  persistDeleteMilestone,
   persistDeleteReminder,
   persistNotificationUpdate,
   persistSuggestionDecision,
   persistUpdateEntry,
   persistUpdateGoal,
+  persistUpdateMilestone,
   persistUpdateReminder,
   subscribeSupabaseWorkspaceRealtime,
   uploadAndRecordAttachment,
@@ -32,8 +36,11 @@ import {
   WORKSPACE_STORAGE_KEY,
 } from '@/lib/workspace/storage';
 import type {
+  DailyReflectionItem,
   EntryAttachmentItem,
   GoalItem,
+  MilestoneItem,
+  MilestoneStatus,
   NotificationItem,
   RecurrenceFrequency,
   ReflectionPromptResponse,
@@ -92,6 +99,15 @@ interface ToastMessage {
   variant: 'success' | 'info' | 'error';
 }
 
+interface UpdateReminderPayload {
+  title?: string;
+  description?: string;
+  scheduledAt?: string;
+  recurrence?: RecurrenceFrequency;
+  customIntervalDays?: number;
+  entryId?: string | null;
+}
+
 interface WorkspaceContextValue {
   mode: 'local-preview' | 'supabase';
   hydrated: boolean;
@@ -110,21 +126,27 @@ interface WorkspaceContextValue {
   closeEntryDetail: () => void;
   dismissToast: (id: string) => void;
   pushToast: (text: string, variant?: ToastMessage['variant']) => void;
+  refreshCloudWorkspace: () => Promise<void>;
   createEntry: (payload: CreateEntryPayload) => TimelineEntryItem;
+  createEntryAsync: (payload: CreateEntryPayload) => Promise<TimelineEntryItem>;
   updateEntry: (id: string, patch: UpdateEntryPayload) => void;
+  publishDraftEntry: (id: string) => void;
   toggleEntryComplete: (id: string) => void;
   rescheduleEntry: (id: string, newStartAt: string, newEndAt?: string | null) => void;
   archiveEntry: (id: string) => void;
   restoreEntry: (id: string) => void;
   deleteEntry: (id: string) => void;
   hideEntryFromOnThisDay: (id: string) => void;
+  unhideEntryFromOnThisDay: (id: string) => void;
   addAttachmentToEntry: (entryId: string, attachment: Omit<EntryAttachmentItem, 'entryId'>) => void;
+  removeAttachmentFromEntry: (entryId: string, attachmentId: string) => void;
   saveDailyReflection: (input: {
     responses: ReflectionPromptResponse[];
     moodScore: number | null;
     summaryTitle?: string;
   }) => TimelineEntryItem;
   createReminder: (payload: CreateReminderPayload) => ReminderItem;
+  updateReminder: (id: string, patch: UpdateReminderPayload) => void;
   snoozeReminder: (id: string, minutes: number) => void;
   rescheduleReminder: (id: string, newScheduledAt: string) => void;
   completeReminder: (id: string, alsoCompleteLinkedActivity?: boolean) => void;
@@ -142,6 +164,18 @@ interface WorkspaceContextValue {
   ) => void;
   updateGoalProgress: (id: string, progressPercent: number) => void;
   deleteGoal: (id: string) => void;
+  createMilestone: (input: {
+    title: string;
+    goalId: string | null;
+    targetDate: string | null;
+    entryId?: string | null;
+  }) => MilestoneItem;
+  updateMilestone: (
+    id: string,
+    patch: Partial<Pick<MilestoneItem, 'title' | 'goalId' | 'targetDate' | 'status'>>
+  ) => void;
+  toggleMilestoneAchieved: (id: string) => void;
+  deleteMilestone: (id: string) => void;
   updateProfile: (patch: Partial<WorkspaceProfile>) => void;
   updateSettings: (patch: Partial<WorkspaceSettings>) => void;
   loadOptInSampleData: () => void;
@@ -291,6 +325,8 @@ export function WorkspaceProvider({
     []
   );
 
+  const refreshCloudWorkspaceRef = React.useRef<() => Promise<void>>(async () => {});
+
   // Hydrate authenticated cloud workspace strictly from Supabase RLS tables
   // and keep it live-synchronized across devices via Supabase Realtime.
   React.useEffect(() => {
@@ -298,6 +334,7 @@ export function WorkspaceProvider({
     let active = true;
     let inFlight = false;
     let pendingRefresh = false;
+    let lastHydratedAt = 0;
     let unsubscribeRealtime: (() => void) | null = null;
 
     const baseProfile = initialProfile ?? SERVER_FALLBACK_STATE.profile;
@@ -312,6 +349,7 @@ export function WorkspaceProvider({
       try {
         const loaded = await fetchSupabaseWorkspaceData(baseProfile, baseSettings);
         if (!active) return;
+        lastHydratedAt = Date.now();
         setCloudState(loaded);
         setCloudHydrated(true);
       } catch (err) {
@@ -332,6 +370,7 @@ export function WorkspaceProvider({
       }
     };
 
+    refreshCloudWorkspaceRef.current = () => refreshWorkspace(false);
     void refreshWorkspace(true);
 
     void subscribeSupabaseWorkspaceRealtime(() => {
@@ -351,32 +390,48 @@ export function WorkspaceProvider({
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible' && active) {
+        // Also guarantees private signed Storage URLs refresh if tab was idle >40m
         void refreshWorkspace(false);
       }
     };
+    const signedUrlInterval = window.setInterval(() => {
+      if (active && Date.now() - lastHydratedAt > 45 * 60 * 1000) {
+        void refreshWorkspace(false);
+      }
+    }, 5 * 60 * 1000);
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       active = false;
+      window.clearInterval(signedUrlInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (unsubscribeRealtime) unsubscribeRealtime();
     };
   }, [mode, initialProfile, initialSettings, pushToast]);
 
+  const refreshCloudWorkspace = React.useCallback(async () => {
+    if (mode !== 'supabase') return;
+    await refreshCloudWorkspaceRef.current();
+  }, [mode]);
+
   const state = React.useMemo<WorkspaceState>(() => {
     if (mode === 'supabase') {
-      return {
-        ...cloudState,
-        profile: initialProfile ?? cloudState.profile,
-        settings: initialSettings ?? cloudState.settings,
-      };
+      // Fix BUG-002: Once hydrated from Supabase, live cloudState profile/settings
+      // take precedence over initial SSR props so Realtime & Settings changes reflect immediately.
+      return cloudHydrated
+        ? cloudState
+        : {
+            ...cloudState,
+            profile: initialProfile ?? cloudState.profile,
+            settings: initialSettings ?? cloudState.settings,
+          };
     }
     return {
       ...localRawState,
       profile: initialProfile ?? localRawState.profile,
       settings: initialSettings ?? localRawState.settings,
     };
-  }, [mode, cloudState, localRawState, initialProfile, initialSettings]);
+  }, [mode, cloudHydrated, cloudState, localRawState, initialProfile, initialSettings]);
 
   const stateRef = React.useRef(state);
   React.useEffect(() => {
@@ -528,6 +583,110 @@ export function WorkspaceProvider({
           : `Added "${newEntry.title}" to your timeline.`
       );
       return newEntry;
+    },
+    [mutateState, pushToast]
+  );
+
+  const createEntryAsync = React.useCallback(
+    async (payload: CreateEntryPayload): Promise<TimelineEntryItem> => {
+      if (mode !== 'supabase') {
+        return createEntry(payload);
+      }
+
+      const nowIso = new Date().toISOString();
+      const id = makeUuid();
+      const attachments: EntryAttachmentItem[] = (payload.attachments ?? []).map((att) => ({
+        ...att,
+        id: ensureUuid(att.id),
+        entryId: id,
+      }));
+
+      const newEntry: TimelineEntryItem = {
+        id,
+        type: payload.type,
+        title: payload.title.trim(),
+        content: payload.content.trim(),
+        status:
+          payload.status ??
+          (payload.type === 'memory' || payload.type === 'reflection' ? 'completed' : 'planned'),
+        startAt: payload.startAt,
+        endAt: payload.endAt ?? null,
+        timezone: stateRef.current.profile.timezone,
+        isAllDay: payload.isAllDay ?? false,
+        isDraft: payload.isDraft ?? false,
+        hiddenFromOnThisDay: false,
+        collection: payload.collection?.trim() ? payload.collection.trim() : null,
+        tags: Array.from(
+          new Set(
+            (payload.tags ?? [])
+              .map((tag) => tag.trim().toLowerCase())
+              .filter((tag) => tag.length > 0)
+          )
+        ),
+        attachments,
+        archivedAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const linkedReminder: ReminderItem | null = payload.createLinkedReminderAt
+        ? {
+            id: makeUuid(),
+            entryId: id,
+            title: newEntry.title,
+            description: newEntry.content.slice(0, 240),
+            scheduledAt: payload.createLinkedReminderAt,
+            timezone: stateRef.current.profile.timezone,
+            recurrenceRule: null,
+            status: 'scheduled',
+            source: 'user',
+            snoozedUntil: null,
+            nextExecutionAt: payload.createLinkedReminderAt,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          }
+        : null;
+
+      const signedMap = await persistCreateEntry(newEntry, linkedReminder);
+      const persistedEntry: TimelineEntryItem = {
+        ...newEntry,
+        attachments: newEntry.attachments.map((att) => ({
+          ...att,
+          previewUrl: signedMap.get(att.id) ?? att.previewUrl,
+        })),
+      };
+
+      setCloudState((prev) => ({
+        ...prev,
+        entries: [persistedEntry, ...prev.entries.filter((e) => e.id !== persistedEntry.id)],
+        reminders: linkedReminder
+          ? [linkedReminder, ...prev.reminders.filter((r) => r.id !== linkedReminder.id)]
+          : prev.reminders,
+      }));
+
+      pushToast(
+        persistedEntry.isDraft
+          ? `Saved draft "${persistedEntry.title}".`
+          : `Added "${persistedEntry.title}" to your timeline.`
+      );
+      return persistedEntry;
+    },
+    [createEntry, mode, pushToast]
+  );
+
+  const publishDraftEntry = React.useCallback(
+    (id: string) => {
+      const nowIso = new Date().toISOString();
+      mutateState(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((entry) =>
+            entry.id === id ? { ...entry, isDraft: false, updatedAt: nowIso } : entry
+          ),
+        }),
+        () => persistUpdateEntry(id, { isDraft: false })
+      );
+      pushToast('Draft published to your timeline.');
     },
     [mutateState, pushToast]
   );
@@ -685,6 +844,46 @@ export function WorkspaceProvider({
     [mutateState, pushToast]
   );
 
+  const unhideEntryFromOnThisDay = React.useCallback(
+    (id: string) => {
+      const nowIso = new Date().toISOString();
+      mutateState(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((entry) =>
+            entry.id === id ? { ...entry, hiddenFromOnThisDay: false, updatedAt: nowIso } : entry
+          ),
+        }),
+        () => persistUpdateEntry(id, { hiddenFromOnThisDay: false })
+      );
+      pushToast('Memory restored to On This Day.');
+    },
+    [mutateState, pushToast]
+  );
+
+  const removeAttachmentFromEntry = React.useCallback(
+    (entryId: string, attachmentId: string) => {
+      const nowIso = new Date().toISOString();
+      mutateState(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((entry) =>
+            entry.id === entryId
+              ? {
+                  ...entry,
+                  attachments: entry.attachments.filter((a) => a.id !== attachmentId),
+                  updatedAt: nowIso,
+                }
+              : entry
+          ),
+        }),
+        () => persistDeleteAttachment(attachmentId)
+      );
+      pushToast('Attachment removed.', 'info');
+    },
+    [mutateState, pushToast]
+  );
+
   const addAttachmentToEntry = React.useCallback(
     (entryId: string, attachment: Omit<EntryAttachmentItem, 'entryId'>) => {
       const nowIso = new Date().toISOString();
@@ -754,28 +953,24 @@ export function WorkspaceProvider({
       const title = input.summaryTitle?.trim() || `Daily Reflection · ${dateLabel}`;
       const content = contentBlocks.join('\n\n');
 
-      if (mode !== 'supabase') {
-        return createEntry({
-          type: 'reflection',
-          title,
-          content,
-          status: 'completed',
-          startAt: nowIso,
-          collection: 'Reflections',
-          tags: ['reflection', 'daily'],
-        });
-      }
-
-      const entryId = makeUuid();
-      const reflectionId = makeUuid();
       const reflectionDate = getDateKeyInTimeZone(now, tz);
+      const existingReflection = stateRef.current.dailyReflections.find(
+        (r) => r.reflectionDate === reflectionDate
+      );
+      const existingEntry = existingReflection?.entryId
+        ? stateRef.current.entries.find((e) => e.id === existingReflection.entryId)
+        : undefined;
+
+      const entryId = existingEntry?.id ?? makeUuid();
+      const reflectionId = existingReflection?.id ?? makeUuid();
+
       const newEntry: TimelineEntryItem = {
         id: entryId,
         type: 'reflection',
         title,
         content,
         status: 'completed',
-        startAt: nowIso,
+        startAt: existingEntry?.startAt ?? nowIso,
         endAt: null,
         timezone: tz,
         isAllDay: false,
@@ -783,36 +978,75 @@ export function WorkspaceProvider({
         hiddenFromOnThisDay: false,
         collection: 'Reflections',
         tags: ['reflection', 'daily'],
-        attachments: [],
+        attachments: existingEntry?.attachments ?? [],
         archivedAt: null,
-        createdAt: nowIso,
+        createdAt: existingEntry?.createdAt ?? nowIso,
         updatedAt: nowIso,
       };
+
+      const reflectionItem: DailyReflectionItem = {
+        id: reflectionId,
+        entryId,
+        reflectionDate,
+        responses: input.responses,
+        moodScore: input.moodScore,
+        createdAt: existingReflection?.createdAt ?? nowIso,
+        updatedAt: nowIso,
+      };
+
+      if (mode !== 'supabase') {
+        writeClientWorkspaceState((prev) => ({
+          ...prev,
+          entries: [newEntry, ...prev.entries.filter((e) => e.id !== entryId)],
+          dailyReflections: [
+            reflectionItem,
+            ...(prev.dailyReflections ?? []).filter((r) => r.reflectionDate !== reflectionDate),
+          ],
+        }));
+        pushToast(
+          existingReflection
+            ? `Updated "${title}" for today.`
+            : `Saved "${title}" to your timeline and reflection log.`
+        );
+        return newEntry;
+      }
 
       mutateState(
         (prev) => ({
           ...prev,
-          entries: [newEntry, ...prev.entries],
+          entries: [newEntry, ...prev.entries.filter((e) => e.id !== entryId)],
+          dailyReflections: [
+            reflectionItem,
+            ...prev.dailyReflections.filter((r) => r.reflectionDate !== reflectionDate),
+          ],
         }),
-        () =>
-          persistAtomicDailyReflection({
+        async () => {
+          const saved = await persistAtomicDailyReflection({
             entryId,
             reflectionId,
             title,
             content,
-            startAt: nowIso,
+            startAt: newEntry.startAt,
             timezone: tz,
             reflectionDate,
             responses: input.responses,
             moodScore: input.moodScore,
             tags: ['reflection', 'daily'],
-          }),
+          });
+          if (saved.entryId !== entryId || saved.reflectionId !== reflectionId) {
+            await refreshCloudWorkspaceRef.current();
+          }
+        },
         'Could not save daily reflection to Supabase. Reverted.'
       );
-      pushToast(`Saved "${title}" to your timeline and reflection log.`);
+      pushToast(
+        existingReflection
+          ? `Updated "${title}" in your timeline and reflection log.`
+          : `Saved "${title}" to your timeline and reflection log.`
+      );
       return newEntry;
     },
-    [createEntry, mode, mutateState, pushToast]
+    [mode, mutateState, pushToast]
   );
 
   const createReminder = React.useCallback(
@@ -856,6 +1090,57 @@ export function WorkspaceProvider({
       );
       pushToast(`Reminder "${reminder.title}" scheduled.`);
       return reminder;
+    },
+    [mutateState, pushToast]
+  );
+
+  const updateReminder = React.useCallback(
+    (id: string, patch: UpdateReminderPayload) => {
+      const nowIso = new Date().toISOString();
+      const existing = stateRef.current.reminders.find((r) => r.id === id);
+      if (!existing) return;
+
+      const nextRule =
+        patch.recurrence !== undefined
+          ? buildRecurrenceRule(patch.recurrence, patch.customIntervalDays)
+          : existing.recurrenceRule;
+      const nextScheduledAt = patch.scheduledAt ?? existing.scheduledAt;
+
+      mutateState(
+        (prev) => ({
+          ...prev,
+          reminders: prev.reminders.map((rem) =>
+            rem.id === id
+              ? {
+                  ...rem,
+                  title: patch.title !== undefined ? patch.title.trim() : rem.title,
+                  description:
+                    patch.description !== undefined ? patch.description.trim() : rem.description,
+                  scheduledAt: nextScheduledAt,
+                  nextExecutionAt: patch.scheduledAt ? nextScheduledAt : rem.nextExecutionAt,
+                  status: patch.scheduledAt ? 'scheduled' : rem.status,
+                  snoozedUntil: patch.scheduledAt ? null : rem.snoozedUntil,
+                  recurrenceRule: nextRule,
+                  entryId: patch.entryId !== undefined ? patch.entryId : rem.entryId,
+                  updatedAt: nowIso,
+                }
+              : rem
+          ),
+        }),
+        () =>
+          persistUpdateReminder(id, {
+            title: patch.title !== undefined ? patch.title.trim() : undefined,
+            description:
+              patch.description !== undefined ? patch.description.trim() : undefined,
+            scheduled_at: patch.scheduledAt,
+            next_execution_at: patch.scheduledAt,
+            status: patch.scheduledAt ? 'scheduled' : undefined,
+            snoozed_until: patch.scheduledAt ? null : undefined,
+            recurrence_rule: patch.recurrence !== undefined ? nextRule : undefined,
+            entry_id: patch.entryId,
+          })
+      );
+      pushToast('Reminder updated.');
     },
     [mutateState, pushToast]
   );
@@ -1034,6 +1319,28 @@ export function WorkspaceProvider({
       const target = stateRef.current.suggestions.find((s) => s.id === id);
       if (!target) return;
 
+      // Fix BUG-007: In Supabase mode without manual override, delegate directly to
+      // the atomic allowlisted server route `/api/ai/suggestions/[id]/decision`.
+      if (mode === 'supabase' && !override) {
+        mutateState(
+          (prev) => ({
+            ...prev,
+            suggestions: prev.suggestions.map((sug) =>
+              sug.id === id
+                ? { ...sug, status: 'approved', executionStatus: 'applied' }
+                : sug
+            ),
+          }),
+          async () => {
+            await persistSuggestionDecision(id, 'approved');
+            await refreshCloudWorkspaceRef.current();
+          },
+          'Could not execute AI suggestion. Reverted.'
+        );
+        pushToast('AI suggestion approved and applied.');
+        return;
+      }
+
       const reminderTitle = override?.title?.trim() || target.title;
       const reminderTime = override?.scheduledAt || target.suggestedAt;
       const newRem: ReminderItem = {
@@ -1064,7 +1371,7 @@ export function WorkspaceProvider({
       );
       pushToast('Suggestion approved and added as a scheduled reminder.');
     },
-    [mutateState, pushToast]
+    [mode, mutateState, pushToast]
   );
 
   const dismissSuggestion = React.useCallback(
@@ -1213,6 +1520,7 @@ export function WorkspaceProvider({
         (prev) => ({
           ...prev,
           goals: prev.goals.filter((g) => g.id !== id),
+          milestones: prev.milestones.map((m) => (m.goalId === id ? { ...m, goalId: null } : m)),
         }),
         () => persistDeleteGoal(id)
       );
@@ -1221,26 +1529,145 @@ export function WorkspaceProvider({
     [mutateState, pushToast]
   );
 
+  const createMilestone = React.useCallback(
+    (input: {
+      title: string;
+      goalId: string | null;
+      targetDate: string | null;
+      entryId?: string | null;
+    }): MilestoneItem => {
+      const nowIso = new Date().toISOString();
+      const milestone: MilestoneItem = {
+        id: makeUuid(),
+        goalId: input.goalId || null,
+        entryId: input.entryId ?? null,
+        title: input.title.trim(),
+        status: 'planned',
+        targetDate: input.targetDate || null,
+        achievedAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      mutateState(
+        (prev) => ({
+          ...prev,
+          milestones: [milestone, ...(prev.milestones ?? [])],
+        }),
+        () => persistCreateMilestone(milestone)
+      );
+      pushToast(`Milestone "${milestone.title}" created.`);
+      return milestone;
+    },
+    [mutateState, pushToast]
+  );
+
+  const updateMilestone = React.useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<MilestoneItem, 'title' | 'goalId' | 'targetDate' | 'status'>>
+    ) => {
+      const nowIso = new Date().toISOString();
+      mutateState(
+        (prev) => ({
+          ...prev,
+          milestones: (prev.milestones ?? []).map((m) => {
+            if (m.id !== id) return m;
+            const nextStatus: MilestoneStatus = patch.status ?? m.status;
+            const nextAchievedAt =
+              patch.status === 'achieved'
+                ? (m.achievedAt ?? nowIso)
+                : patch.status
+                  ? null
+                  : m.achievedAt;
+            return {
+              ...m,
+              title: patch.title !== undefined ? patch.title.trim() : m.title,
+              goalId: patch.goalId !== undefined ? patch.goalId : m.goalId,
+              targetDate: patch.targetDate !== undefined ? patch.targetDate : m.targetDate,
+              status: nextStatus,
+              achievedAt: nextAchievedAt,
+              updatedAt: nowIso,
+            };
+          }),
+        }),
+        () =>
+          persistUpdateMilestone(id, {
+            title: patch.title !== undefined ? patch.title.trim() : undefined,
+            goal_id: patch.goalId,
+            target_date: patch.targetDate,
+            status: patch.status,
+            achieved_at:
+              patch.status === 'achieved'
+                ? nowIso
+                : patch.status
+                  ? null
+                  : undefined,
+          })
+      );
+      pushToast('Milestone updated.');
+    },
+    [mutateState, pushToast]
+  );
+
+  const toggleMilestoneAchieved = React.useCallback(
+    (id: string) => {
+      const existing = (stateRef.current.milestones ?? []).find((m) => m.id === id);
+      if (!existing) return;
+      const nextStatus: MilestoneStatus =
+        existing.status === 'achieved' ? 'planned' : 'achieved';
+      updateMilestone(id, { status: nextStatus });
+    },
+    [updateMilestone]
+  );
+
+  const deleteMilestone = React.useCallback(
+    (id: string) => {
+      mutateState(
+        (prev) => ({
+          ...prev,
+          milestones: (prev.milestones ?? []).filter((m) => m.id !== id),
+        }),
+        () => persistDeleteMilestone(id)
+      );
+      pushToast('Milestone deleted.', 'info');
+    },
+    [mutateState, pushToast]
+  );
+
   const updateProfile = React.useCallback(
     (patch: Partial<WorkspaceProfile>) => {
+      if (mode === 'supabase') {
+        setCloudState((prev) => ({
+          ...prev,
+          profile: { ...prev.profile, ...patch },
+        }));
+        return;
+      }
       writeClientWorkspaceState((prev) => ({
         ...prev,
         profile: { ...prev.profile, ...patch },
       }));
       pushToast('Profile preferences saved locally.');
     },
-    [pushToast]
+    [mode, pushToast]
   );
 
   const updateSettings = React.useCallback(
     (patch: Partial<WorkspaceSettings>) => {
+      if (mode === 'supabase') {
+        setCloudState((prev) => ({
+          ...prev,
+          settings: { ...prev.settings, ...patch },
+        }));
+        return;
+      }
       writeClientWorkspaceState((prev) => ({
         ...prev,
         settings: { ...prev.settings, ...patch },
       }));
       pushToast('Preferences saved locally.');
     },
-    [pushToast]
+    [mode, pushToast]
   );
 
   const loadOptInSampleData = React.useCallback(() => {
@@ -1275,17 +1702,23 @@ export function WorkspaceProvider({
       closeEntryDetail: () => setSelectedEntryId(null),
       dismissToast,
       pushToast,
+      refreshCloudWorkspace,
       createEntry,
+      createEntryAsync,
       updateEntry,
+      publishDraftEntry,
       toggleEntryComplete,
       rescheduleEntry,
       archiveEntry,
       restoreEntry,
       deleteEntry,
       hideEntryFromOnThisDay,
+      unhideEntryFromOnThisDay,
       addAttachmentToEntry,
+      removeAttachmentFromEntry,
       saveDailyReflection,
       createReminder,
+      updateReminder,
       snoozeReminder,
       rescheduleReminder,
       completeReminder,
@@ -1300,6 +1733,10 @@ export function WorkspaceProvider({
       updateGoal,
       updateGoalProgress,
       deleteGoal,
+      createMilestone,
+      updateMilestone,
+      toggleMilestoneAchieved,
+      deleteMilestone,
       updateProfile,
       updateSettings,
       loadOptInSampleData,
@@ -1319,17 +1756,23 @@ export function WorkspaceProvider({
       closeQuickCapture,
       dismissToast,
       pushToast,
+      refreshCloudWorkspace,
       createEntry,
+      createEntryAsync,
       updateEntry,
+      publishDraftEntry,
       toggleEntryComplete,
       rescheduleEntry,
       archiveEntry,
       restoreEntry,
       deleteEntry,
       hideEntryFromOnThisDay,
+      unhideEntryFromOnThisDay,
       addAttachmentToEntry,
+      removeAttachmentFromEntry,
       saveDailyReflection,
       createReminder,
+      updateReminder,
       snoozeReminder,
       rescheduleReminder,
       completeReminder,
@@ -1344,6 +1787,10 @@ export function WorkspaceProvider({
       updateGoal,
       updateGoalProgress,
       deleteGoal,
+      createMilestone,
+      updateMilestone,
+      toggleMilestoneAchieved,
+      deleteMilestone,
       updateProfile,
       updateSettings,
       loadOptInSampleData,

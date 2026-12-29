@@ -59,9 +59,10 @@ function QuickCaptureModalContent({
   initialDateIso: string;
   onClose: () => void;
 }) {
-  const { createEntry } = useWorkspace();
+  const { createEntryAsync } = useWorkspace();
 
   const [entryType, setEntryType] = React.useState<TimelineEntryType>(initialType);
+  const [isSaving, setIsSaving] = React.useState(false);
   const [title, setTitle] = React.useState('');
   const [content, setContent] = React.useState('');
   const [startLocal, setStartLocal] = React.useState(() =>
@@ -226,7 +227,7 @@ function QuickCaptureModalContent({
     setTagInput('');
   };
 
-  const handleSave = (asDraft: boolean) => {
+  const handleSave = async (asDraft: boolean) => {
     setErrorMessage(null);
 
     const derivedTitle =
@@ -243,19 +244,29 @@ function QuickCaptureModalContent({
     const reminderIso =
       addReminder && !asDraft && reminderLocal ? localDateTimeInputToIso(reminderLocal) : null;
 
-    createEntry({
-      type: entryType,
-      title: derivedTitle,
-      content: content.trim(),
-      startAt: startIso,
-      isDraft: asDraft,
-      collection: collection.trim() || null,
-      tags,
-      attachments,
-      createLinkedReminderAt: reminderIso,
-    });
-
-    onClose();
+    setIsSaving(true);
+    try {
+      await createEntryAsync({
+        type: entryType,
+        title: derivedTitle,
+        content: content.trim(),
+        startAt: startIso,
+        isDraft: asDraft,
+        collection: collection.trim() || null,
+        tags,
+        attachments,
+        createLinkedReminderAt: reminderIso,
+      });
+      onClose();
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not save entry or upload media. Your input has been preserved.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -536,17 +547,17 @@ function QuickCaptureModalContent({
             type="button"
             variant="ghost"
             size="sm"
-            disabled={isRecording}
-            onClick={() => handleSave(true)}
+            disabled={isRecording || isSaving}
+            onClick={() => void handleSave(true)}
           >
-            Save as draft
+            {isSaving ? 'Saving…' : 'Save as draft'}
           </Button>
           <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={isRecording}
+              disabled={isRecording || isSaving}
               onClick={onClose}
             >
               Cancel
@@ -555,10 +566,14 @@ function QuickCaptureModalContent({
               type="button"
               variant="primary"
               size="sm"
-              disabled={isRecording}
-              onClick={() => handleSave(false)}
+              disabled={isRecording || isSaving}
+              onClick={() => void handleSave(false)}
             >
-              Save to timeline
+              {isSaving
+                ? attachments.length > 0
+                  ? 'Uploading & saving…'
+                  : 'Saving…'
+                : 'Save to timeline'}
             </Button>
           </div>
         </div>

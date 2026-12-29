@@ -50,6 +50,8 @@ export function EntryDetailModal() {
     closeEntryDetail,
     openEntryDetail,
     updateEntry,
+    publishDraftEntry,
+    removeAttachmentFromEntry,
     toggleEntryComplete,
     rescheduleEntry,
     archiveEntry,
@@ -200,6 +202,17 @@ export function EntryDetailModal() {
         </View>
 
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          {entry.isDraft && !entry.archivedAt && (
+            <Pressable
+              onPress={() => publishDraftEntry(entry.id)}
+              style={[styles.primaryBtn, { backgroundColor: palette.accent, alignItems: 'center' }]}
+            >
+              <Text style={{ color: palette.accentForeground, fontSize: 13, fontWeight: '700' }}>
+                Publish draft to timeline
+              </Text>
+            </Pressable>
+          )}
+
           {editing ? (
             <View style={styles.editBlock}>
               <Text style={[styles.label, { color: palette.ink }]}>Entry Type</Text>
@@ -380,24 +393,33 @@ export function EntryDetailModal() {
                   <Text style={[styles.sectionTitle, { color: palette.inkMuted }]}>
                     ATTACHMENTS ({entry.attachments.length})
                   </Text>
-                  {entry.attachments.map((att) =>
-                    att.kind === 'image' ? (
-                      <Image
-                        key={att.id}
-                        source={{ uri: att.uri }}
-                        style={[styles.fullPhoto, { borderColor: palette.line }]}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <VoiceNotePlayer
-                        key={att.id}
-                        uri={att.uri}
-                        fileName={att.fileName}
-                        durationSeconds={att.durationSeconds}
-                        palette={palette}
-                      />
-                    )
-                  )}
+                  {entry.attachments.map((att) => (
+                    <View key={att.id} style={{ gap: 6 }}>
+                      {att.kind === 'image' ? (
+                        <Image
+                          source={{ uri: att.uri }}
+                          style={[styles.fullPhoto, { borderColor: palette.line }]}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <VoiceNotePlayer
+                          uri={att.uri}
+                          fileName={att.fileName}
+                          durationSeconds={att.durationSeconds}
+                          palette={palette}
+                        />
+                      )}
+                      <Pressable
+                        onPress={() => removeAttachmentFromEntry(entry.id, att.id)}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end' }}
+                      >
+                        <Ionicons name="trash-outline" size={13} color={palette.inkMuted} />
+                        <Text style={{ fontSize: 11, fontWeight: '600', color: palette.inkMuted }}>
+                          Remove attachment
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ))}
                 </View>
               )}
 

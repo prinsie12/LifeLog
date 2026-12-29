@@ -21,9 +21,10 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export function computeMobileInsights(
   entries: readonly TimelineEntryItem[],
   windowMode: InsightsWindow,
-  now: Date
+  now: Date,
+  timeZone?: string
 ): MobileInsights {
-  const todayKey = getDateKey(now);
+  const todayKey = getDateKey(now, timeZone);
   const startKey =
     windowMode === 'week'
       ? addDaysToKey(todayKey, -6)
@@ -33,7 +34,7 @@ export function computeMobileInsights(
 
   const active = entries.filter((e) => !e.archivedAt && !e.isDraft);
   const inWindow = active.filter((e) => {
-    const key = getDateKey(new Date(e.startAt));
+    const key = getDateKey(new Date(e.startAt), timeZone);
     return key >= startKey && key <= todayKey;
   });
 
@@ -60,7 +61,7 @@ export function computeMobileInsights(
 
   const cadence = Array.from({ length: 7 }, (_, i) => {
     const key = addDaysToKey(todayKey, i - 6);
-    const count = active.filter((e) => getDateKey(new Date(e.startAt)) === key).length;
+    const count = active.filter((e) => getDateKey(new Date(e.startAt), timeZone) === key).length;
     return {
       dateKey: key,
       label: WEEKDAYS[parseDateKey(key).getDay()] ?? '',

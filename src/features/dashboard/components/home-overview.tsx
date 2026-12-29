@@ -9,6 +9,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock3,
+  Eye,
   EyeOff,
   History,
   Layers,
@@ -43,10 +44,12 @@ export function HomeOverview() {
     toggleEntryComplete,
     rescheduleEntry,
     hideEntryFromOnThisDay,
+    unhideEntryFromOnThisDay,
     loadOptInSampleData,
   } = useWorkspace();
 
   const [rescheduleTarget, setRescheduleTarget] = React.useState<TimelineEntryItem | null>(null);
+  const [showHiddenOnThisDay, setShowHiddenOnThisDay] = React.useState(false);
   const [now] = React.useState(() => new Date());
 
   const timeZone = state.profile.timezone;
@@ -90,6 +93,17 @@ export function HomeOverview() {
 
   // 6. On This Day (real historical month+day matches from earlier years)
   const onThisDayItems = getOnThisDayEntries(state.entries, now, timeZone);
+  const hiddenOnThisDayItems = React.useMemo(
+    () =>
+      getOnThisDayEntries(
+        state.entries.map((e) => ({ ...e, hiddenFromOnThisDay: false })),
+        now,
+        timeZone
+      ).filter((item) =>
+        state.entries.some((raw) => raw.id === item.entry.id && raw.hiddenFromOnThisDay)
+      ),
+    [state.entries, now, timeZone]
+  );
 
   const isBrandNewWorkspace = state.entries.length === 0 && state.reminders.length === 0;
 
@@ -427,6 +441,47 @@ export function HomeOverview() {
                   );
                 })}
               </ul>
+            )}
+
+            {hiddenOnThisDayItems.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowHiddenOnThisDay((v) => !v)}
+                  className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-muted hover:text-ink cursor-pointer"
+                >
+                  <Eye className="size-3" aria-hidden="true" />
+                  {showHiddenOnThisDay
+                    ? `Hide hidden (${hiddenOnThisDayItems.length})`
+                    : `Show hidden (${hiddenOnThisDayItems.length})`}
+                </button>
+
+                {showHiddenOnThisDay && (
+                  <ul className="space-y-2">
+                    {hiddenOnThisDayItems.map(({ entry, yearsAgo }) => (
+                      <li
+                        key={entry.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-ink-secondary">{entry.title}</p>
+                          <p className="font-mono text-[10px] text-ink-muted">
+                            {yearsAgo === 1 ? '1 year ago' : `${yearsAgo} years ago`}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => unhideEntryFromOnThisDay(entry.id)}
+                        >
+                          Restore
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
           </section>
 

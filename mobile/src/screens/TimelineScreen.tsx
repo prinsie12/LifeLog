@@ -71,7 +71,8 @@ export function TimelineScreen() {
     loadSampleData,
   } = useWorkspace();
 
-  const todayKey = getDateKey(new Date());
+  const tz = state.profile.timezone;
+  const todayKey = getDateKey(new Date(), tz);
   const [viewMode, setViewMode] = React.useState<TimelineViewMode>('all');
   const [anchorKey, setAnchorKey] = React.useState(todayKey);
   const [search, setSearch] = React.useState('');
@@ -128,7 +129,7 @@ export function TimelineScreen() {
     if (draftsOnly && !entry.isDraft) return false;
     if (typeFilter !== 'all' && entry.type !== typeFilter) return false;
     if (statusFilter !== 'all' && entry.status !== statusFilter) return false;
-    const key = getDateKey(new Date(entry.startAt));
+    const key = getDateKey(new Date(entry.startAt), tz);
     if (key < range.startKey || key > range.endKey) return false;
     if (trimmedSearch) {
       if (activeFtsIds) {
@@ -145,7 +146,7 @@ export function TimelineScreen() {
 
   const groupsMap = new Map<string, TimelineEntryItem[]>();
   for (const item of filtered) {
-    const key = getDateKey(new Date(item.startAt));
+    const key = getDateKey(new Date(item.startAt), tz);
     const list = groupsMap.get(key) ?? [];
     list.push(item);
     groupsMap.set(key, list);

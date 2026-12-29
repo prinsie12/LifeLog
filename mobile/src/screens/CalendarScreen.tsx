@@ -28,7 +28,8 @@ export function CalendarScreen() {
     jumpToTimelineDate,
   } = useWorkspace();
 
-  const todayKey = getDateKey(new Date());
+  const tz = state.profile.timezone;
+  const todayKey = getDateKey(new Date(), tz);
   const [monthAnchor, setMonthAnchor] = React.useState(todayKey);
   const [selectedKey, setSelectedKey] = React.useState(todayKey);
 
@@ -38,12 +39,12 @@ export function CalendarScreen() {
   const countsByDate = new Map<string, number>();
   for (const e of state.entries) {
     if (e.archivedAt) continue;
-    const k = getDateKey(new Date(e.startAt));
+    const k = getDateKey(new Date(e.startAt), tz);
     countsByDate.set(k, (countsByDate.get(k) ?? 0) + 1);
   }
 
   const dayEntries = state.entries
-    .filter((e) => !e.archivedAt && getDateKey(new Date(e.startAt)) === selectedKey)
+    .filter((e) => !e.archivedAt && getDateKey(new Date(e.startAt), tz) === selectedKey)
     .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
 
   return (

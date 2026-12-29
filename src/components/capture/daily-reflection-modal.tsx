@@ -32,11 +32,23 @@ function DailyReflectionModalContent({
   onClose: () => void;
 }) {
   const { mode, state, saveDailyReflection } = useWorkspace();
-  const [highlight, setHighlight] = React.useState('');
-  const [gratitude, setGratitude] = React.useState('');
-  const [tomorrowFocus, setTomorrowFocus] = React.useState('');
-  const [moodScore, setMoodScore] = React.useState<number | null>(null);
+  const todayYmd = getDateKeyInTimeZone(new Date(), state.profile.timezone);
+  const existingToday = React.useMemo(
+    () => (state.dailyReflections ?? []).find((r) => r.reflectionDate === todayYmd) ?? null,
+    [state.dailyReflections, todayYmd]
+  );
+
+  const [draftHighlight, setDraftHighlight] = React.useState<string | null>(null);
+  const [draftGratitude, setDraftGratitude] = React.useState<string | null>(null);
+  const [draftTomorrowFocus, setDraftTomorrowFocus] = React.useState<string | null>(null);
+  const [draftMoodScore, setDraftMoodScore] = React.useState<number | null | undefined>(undefined);
   const [error, setError] = React.useState<string | null>(null);
+
+  const highlight = draftHighlight ?? existingToday?.responses[0]?.answer ?? '';
+  const gratitude = draftGratitude ?? existingToday?.responses[1]?.answer ?? '';
+  const tomorrowFocus = draftTomorrowFocus ?? existingToday?.responses[2]?.answer ?? '';
+  const moodScore =
+    draftMoodScore !== undefined ? draftMoodScore : (existingToday?.moodScore ?? null);
 
   const [assistLoading, setAssistLoading] = React.useState(false);
   const [assistError, setAssistError] = React.useState<string | null>(null);
@@ -166,7 +178,9 @@ function DailyReflectionModalContent({
                             key={q}
                             type="button"
                             onClick={() =>
-                              setHighlight((prev) => (prev.trim() ? `${prev}\n${q} ` : `${q} `))
+                              setDraftHighlight(
+                                highlight.trim() ? `${highlight}\n${q} ` : `${q} `
+                              )
                             }
                             className="rounded border border-line bg-canvas px-2 py-1 text-left text-[11px] text-ink hover:border-line-strong cursor-pointer"
                           >
@@ -188,7 +202,7 @@ function DailyReflectionModalContent({
               rows={2}
               placeholder="A moment, conversation, win, or lesson worth remembering..."
               value={highlight}
-              onChange={(e) => setHighlight(e.target.value)}
+              onChange={(e) => setDraftHighlight(e.target.value)}
               className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted hover:border-line-strong"
             />
           </div>
@@ -200,7 +214,7 @@ function DailyReflectionModalContent({
               rows={2}
               placeholder="Optional..."
               value={gratitude}
-              onChange={(e) => setGratitude(e.target.value)}
+              onChange={(e) => setDraftGratitude(e.target.value)}
               className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted hover:border-line-strong"
             />
           </div>
@@ -212,7 +226,7 @@ function DailyReflectionModalContent({
               rows={2}
               placeholder="What matters most next?"
               value={tomorrowFocus}
-              onChange={(e) => setTomorrowFocus(e.target.value)}
+              onChange={(e) => setDraftTomorrowFocus(e.target.value)}
               className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted hover:border-line-strong"
             />
           </div>
@@ -228,7 +242,7 @@ function DailyReflectionModalContent({
                   <button
                     key={score}
                     type="button"
-                    onClick={() => setMoodScore(selected ? null : score)}
+                    onClick={() => setDraftMoodScore(selected ? null : score)}
                     className={cn(
                       'rounded-md border px-2 py-2 text-center text-xs transition-colors cursor-pointer',
                       selected
@@ -249,7 +263,7 @@ function DailyReflectionModalContent({
               Cancel
             </Button>
             <Button type="submit" size="sm">
-              Save reflection to timeline
+              {existingToday ? "Update today's reflection" : 'Save reflection to timeline'}
             </Button>
           </div>
         </form>

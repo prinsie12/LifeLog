@@ -5,6 +5,7 @@ import {
   Bell,
   Check,
   Clock,
+  Edit3,
   Lightbulb,
   Plus,
   Repeat,
@@ -36,6 +37,7 @@ export function LifePulseView() {
     state,
     openEntryDetail,
     createReminder,
+    updateReminder,
     snoozeReminder,
     completeReminder,
     dismissReminder,
@@ -47,6 +49,55 @@ export function LifePulseView() {
   const timeZone = state.profile.timezone;
   const [activeTab, setActiveTab] = React.useState<PulseTab>('active');
   const [showCreateForm, setShowCreateForm] = React.useState(false);
+
+  // Edit reminder state (Fix BUG-003)
+  const [editingReminderId, setEditingReminderId] = React.useState<string | null>(null);
+  const [editTitle, setEditTitle] = React.useState('');
+  const [editDescription, setEditDescription] = React.useState('');
+  const [editScheduledLocal, setEditScheduledLocal] = React.useState('');
+  const [editRecurrence, setEditRecurrence] = React.useState<RecurrenceFrequency>('none');
+  const [editCustomDays, setEditCustomDays] = React.useState(3);
+  const [editLinkedEntryId, setEditLinkedEntryId] = React.useState('');
+
+  const startEditingReminder = (rem: (typeof state.reminders)[number]) => {
+    setEditingReminderId(rem.id);
+    setEditTitle(rem.title);
+    setEditDescription(rem.description);
+    setEditScheduledLocal(isoToLocalDateTimeInput(rem.nextExecutionAt ?? rem.scheduledAt));
+    const rule = rem.recurrenceRule?.toUpperCase() ?? '';
+    if (!rule) {
+      setEditRecurrence('none');
+    } else if (rule.includes('FREQ=WEEKLY')) {
+      setEditRecurrence('weekly');
+    } else if (rule.includes('FREQ=MONTHLY')) {
+      setEditRecurrence('monthly');
+    } else if (rule.includes('FREQ=DAILY')) {
+      const interval = Number.parseInt(rule.match(/INTERVAL=(\d+)/)?.[1] ?? '1', 10);
+      if (interval > 1) {
+        setEditRecurrence('custom');
+        setEditCustomDays(interval);
+      } else {
+        setEditRecurrence('daily');
+      }
+    } else {
+      setEditRecurrence('none');
+    }
+    setEditLinkedEntryId(rem.entryId ?? '');
+  };
+
+  const handleSaveReminderEdit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editingReminderId || !editTitle.trim()) return;
+    updateReminder(editingReminderId, {
+      title: editTitle.trim(),
+      description: editDescription.trim(),
+      scheduledAt: localDateTimeInputToIso(editScheduledLocal),
+      recurrence: editRecurrence,
+      customIntervalDays: editRecurrence === 'custom' ? editCustomDays : undefined,
+      entryId: editLinkedEntryId || null,
+    });
+    setEditingReminderId(null);
+  };
 
   // Create reminder form state
   const [title, setTitle] = React.useState('');
@@ -478,13 +529,117 @@ export function LifePulseView() {
                       </Button>
                       <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => startEditingReminder(rem)}
+                      >
+                        <Edit3 className="size-3.5" aria-hidden="true" />
+                        Edit / Reschedule
+                      </Button>
+                      <Button
+                        type="button"
                         variant="ghost"
                         size="sm"
                         onClick={() => dismissReminder(rem.id)}
                       >
                         Dismiss
                       </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete reminder ${rem.title}`}
+                        onClick={() => deleteReminder(rem.id)}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </Button>
                     </div>
+
+                    {editingReminderId === rem.id && (
+                      <form
+                        onSubmit={handleSaveReminderEdit}
+                        className="mt-2 rounded-lg border border-line bg-canvas p-3.5 space-y-3"
+                      >
+                        <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+                          Edit & Reschedule Reminder
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-1 sm:col-span-2">
+                            <Label htmlFor={`edit-rem-title-${rem.id}`}>Title</Label>
+                            <Input
+                              id={`edit-rem-title-${rem.id}`}
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              required
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor={`edit-rem-when-${rem.id}`}>Scheduled time</Label>
+                            <Input
+                              id={`edit-rem-when-${rem.id}`}
+                              type="datetime-local"
+                              value={editScheduledLocal}
+                              onChange={(e) => setEditScheduledLocal(e.target.value)}
+                              required
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor={`edit-rem-rec-${rem.id}`}>Recurrence</Label>
+                            <Select
+                              id={`edit-rem-rec-${rem.id}`}
+                              value={editRecurrence}
+                              onChange={(e) =>
+                                setEditRecurrence(e.target.value as RecurrenceFrequency)
+                              }
+                            >
+                              <option value="none">One-time</option>
+                              <option value="daily">Daily</option>
+                              <option value="weekly">Weekly</option>
+                              <option value="monthly">Monthly</option>
+                              <option value="custom">Custom interval (days)</option>
+                            </Select>
+                          </div>
+                          {editRecurrence === 'custom' && (
+                            <div className="space-y-1">
+                              <Label htmlFor={`edit-rem-days-${rem.id}`}>Every (days)</Label>
+                              <Input
+                                id={`edit-rem-days-${rem.id}`}
+                                type="number"
+                                min={1}
+                                max={365}
+                                value={editCustomDays}
+                                onChange={(e) =>
+                                  setEditCustomDays(
+                                    Math.max(1, Number.parseInt(e.target.value || '1', 10))
+                                  )
+                                }
+                              />
+                            </div>
+                          )}
+                          <div className="space-y-1 sm:col-span-2">
+                            <Label htmlFor={`edit-rem-desc-${rem.id}`}>Notes</Label>
+                            <Input
+                              id={`edit-rem-desc-${rem.id}`}
+                              value={editDescription}
+                              onChange={(e) => setEditDescription(e.target.value)}
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditingReminderId(null)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button type="submit" size="sm">
+                            Save reminder
+                          </Button>
+                        </div>
+                      </form>
+                    )}
                   </article>
                 );
               })

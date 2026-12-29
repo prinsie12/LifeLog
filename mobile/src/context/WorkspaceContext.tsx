@@ -5,15 +5,19 @@ import {
   cloudCompleteOnboarding,
   cloudCreateEntry,
   cloudCreateGoal,
+  cloudCreateMilestone,
   cloudCreateReminder,
   cloudDeleteAccount,
+  cloudDeleteAttachment,
   cloudDeleteEntry,
   cloudDeleteGoal,
+  cloudDeleteMilestone,
   cloudDeleteReminder,
   cloudMarkNotificationsRead,
   cloudSaveDailyReflection,
   cloudUpdateEntry,
   cloudUpdateGoal,
+  cloudUpdateMilestone,
   cloudUpdateProfile,
   cloudUpdateReminder,
   cloudUpdateSettings,
@@ -43,7 +47,9 @@ import {
 import { isMobileSupabaseConfigured, mobileSupabase } from '../lib/supabase';
 import { DARK_PALETTE, LIGHT_PALETTE, type LifelogPalette } from '../theme/tokens';
 import type {
+  DailyReflectionItem,
   EntryAttachmentItem,
+  MilestoneItem,
   MobileWorkspaceState,
   NotificationItem,
   RecurrenceFrequency,
@@ -104,6 +110,8 @@ interface WorkspaceContextValue {
     code: string
   ) => Promise<{ ok: boolean; error?: string }>;
   authResendVerification: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  authRequestPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  authUpdatePassword: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   refreshCloudWorkspace: () => Promise<void>;
   deleteCloudAccount: (confirmation: string) => Promise<{ ok: boolean; error?: string }>;
   signInLocal: (email: string, displayName?: string, skipOnboarding?: boolean) => void;
@@ -125,12 +133,15 @@ interface WorkspaceContextValue {
       >
     >
   ) => void;
+  publishDraftEntry: (id: string) => void;
+  removeAttachmentFromEntry: (entryId: string, attachmentId: string) => void;
   toggleEntryComplete: (id: string) => void;
   rescheduleEntry: (id: string, newStartAt: string) => void;
   archiveEntry: (id: string) => void;
   restoreEntry: (id: string) => void;
   deleteEntry: (id: string) => void;
   hideFromOnThisDay: (id: string) => void;
+  unhideFromOnThisDay: (id: string) => void;
   saveDailyReflection: (input: {
     highlight: string;
     gratitude: string;
@@ -145,6 +156,17 @@ interface WorkspaceContextValue {
     customIntervalDays?: number;
     entryId?: string | null;
   }) => void;
+  updateReminder: (
+    id: string,
+    patch: {
+      title?: string;
+      description?: string;
+      scheduledAt?: string;
+      recurrence?: RecurrenceFrequency;
+      customIntervalDays?: number;
+      entryId?: string | null;
+    }
+  ) => void;
   snoozeReminder: (id: string, minutes: number) => void;
   completeReminder: (id: string, alsoCompleteActivity?: boolean) => void;
   dismissReminder: (id: string) => void;
@@ -160,6 +182,17 @@ interface WorkspaceContextValue {
   ) => void;
   updateGoalProgress: (id: string, progress: number) => void;
   deleteGoal: (id: string) => void;
+  createMilestone: (input: {
+    title: string;
+    goalId: string | null;
+    targetDate: string | null;
+  }) => void;
+  updateMilestone: (
+    id: string,
+    patch: Partial<Pick<MilestoneItem, 'title' | 'goalId' | 'targetDate' | 'status'>>
+  ) => void;
+  toggleMilestoneAchieved: (id: string) => void;
+  deleteMilestone: (id: string) => void;
   updateProfile: (patch: Partial<MobileWorkspaceState['profile']>) => void;
   updateSettings: (patch: Partial<MobileWorkspaceState['settings']>) => void;
   loadSampleData: () => void;
@@ -515,6 +548,44 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const authRequestPasswordReset = React.useCallback(
+    async (email: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!mobileSupabase) {
+        return { ok: false, error: 'Supabase is not configured on this build.' };
+      }
+      const cleaned = email.trim().toLowerCase();
+      if (!cleaned || !cleaned.includes('@')) {
+        return { ok: false, error: 'Enter a valid email address.' };
+      }
+      const apiBase = process.env.EXPO_PUBLIC_API_URL?.trim();
+      const redirectTo = apiBase ? `${apiBase.replace(/\/+$/, '')}/reset-password` : undefined;
+      const { error } = await mobileSupabase.auth.resetPasswordForEmail(
+        cleaned,
+        redirectTo ? { redirectTo } : undefined
+      );
+      if (error) return { ok: false, error: error.message };
+      showToast('Password recovery email sent.');
+      return { ok: true };
+    },
+    [showToast]
+  );
+
+  const authUpdatePassword = React.useCallback(
+    async (newPassword: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!mobileSupabase) {
+        return { ok: false, error: 'Supabase is not configured on this build.' };
+      }
+      if (newPassword.length < 10) {
+        return { ok: false, error: 'New password must be at least 10 characters.' };
+      }
+      const { error } = await mobileSupabase.auth.updateUser({ password: newPassword });
+      if (error) return { ok: false, error: error.message };
+      showToast('Password updated.');
+      return { ok: true };
+    },
+    [showToast]
+  );
+
   const refreshCloudWorkspace = React.useCallback(async () => {
     if (!cloudEnabled) return;
     await hydrateFromCloud();
@@ -839,6 +910,46 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [mutateWithRollback, showToast]
   );
 
+  const publishDraftEntry = React.useCallback(
+    (id: string) => {
+      const nowIso = new Date().toISOString();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === id ? { ...e, isDraft: false, updatedAt: nowIso } : e
+          ),
+        }),
+        () => cloudUpdateEntry(id, { isDraft: false })
+      );
+      showToast('Draft published.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const removeAttachmentFromEntry = React.useCallback(
+    (entryId: string, attachmentId: string) => {
+      const nowIso = new Date().toISOString();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === entryId
+              ? {
+                  ...e,
+                  attachments: e.attachments.filter((a) => a.id !== attachmentId),
+                  updatedAt: nowIso,
+                }
+              : e
+          ),
+        }),
+        () => cloudDeleteAttachment(attachmentId)
+      );
+      showToast('Attachment removed.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
   const hideFromOnThisDay = React.useCallback(
     (id: string) => {
       mutateWithRollback(
@@ -855,6 +966,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [mutateWithRollback, showToast]
   );
 
+  const unhideFromOnThisDay = React.useCallback(
+    (id: string) => {
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === id ? { ...e, hiddenFromOnThisDay: false } : e
+          ),
+        }),
+        () => cloudUpdateEntry(id, { hiddenFromOnThisDay: false })
+      );
+      showToast('Restored to On This Day.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
   const saveDailyReflection = React.useCallback(
     (input: {
       highlight: string;
@@ -862,57 +989,40 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       tomorrowFocus: string;
       moodScore: number | null;
     }) => {
-      const structuredResponses: Array<{ prompt: string; answer: string }> = [];
-      if (input.highlight.trim()) {
-        structuredResponses.push({
-          prompt: 'What stood out today?',
-          answer: input.highlight.trim(),
-        });
-      }
-      if (input.gratitude.trim()) {
-        structuredResponses.push({
-          prompt: 'Worth appreciating',
-          answer: input.gratitude.trim(),
-        });
-      }
-      if (input.tomorrowFocus.trim()) {
-        structuredResponses.push({
-          prompt: "Tomorrow's focus",
-          answer: input.tomorrowFocus.trim(),
-        });
-      }
+      const structuredResponses: Array<{ prompt: string; answer: string }> = [
+        { prompt: 'What stood out today?', answer: input.highlight.trim() },
+        { prompt: 'Worth appreciating', answer: input.gratitude.trim() },
+        { prompt: "Tomorrow's focus", answer: input.tomorrowFocus.trim() },
+      ];
 
-      const parts = structuredResponses.map((r) => `${r.prompt}\n${r.answer}`);
+      const parts = structuredResponses
+        .filter((r) => r.answer.length > 0)
+        .map((r) => `${r.prompt}\n${r.answer}`);
       if (input.moodScore) parts.push(`Energy / Mood: ${input.moodScore}/5`);
 
       const now = new Date();
       const nowIso = now.toISOString();
-      const title = `Daily Reflection · ${now.toLocaleDateString()}`;
+      const tz = stateRef.current.profile.timezone || 'UTC';
+      const reflectionDate = getDateKey(now, tz);
+      const title = `Daily Reflection · ${reflectionDate}`;
       const content = parts.join('\n\n');
 
-      if (!cloudEnabled || !stateRef.current.signedIn) {
-        createEntry({
-          type: 'reflection',
-          title,
-          content,
-          startAt: nowIso,
-          collection: 'Reflections',
-          tags: ['reflection', 'daily'],
-        });
-        return;
-      }
+      const existingRef = (stateRef.current.dailyReflections ?? []).find(
+        (r) => r.reflectionDate === reflectionDate
+      );
+      const existingEntry = existingRef?.entryId
+        ? stateRef.current.entries.find((e) => e.id === existingRef.entryId)
+        : undefined;
 
-      const entryId = makeUuid();
-      const reflectionId = makeUuid();
-      const tz = stateRef.current.profile.timezone || 'UTC';
-      const reflectionDate = getDateKey(now);
+      const entryId = existingEntry?.id ?? makeUuid();
+      const reflectionId = existingRef?.id ?? makeUuid();
       const newEntry: TimelineEntryItem = {
         id: entryId,
         type: 'reflection',
         title,
         content,
         status: 'completed',
-        startAt: nowIso,
+        startAt: existingEntry?.startAt ?? nowIso,
         endAt: null,
         timezone: tz,
         isAllDay: false,
@@ -920,34 +1030,143 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         hiddenFromOnThisDay: false,
         collection: 'Reflections',
         tags: ['reflection', 'daily'],
-        attachments: [],
+        attachments: existingEntry?.attachments ?? [],
         archivedAt: null,
-        createdAt: nowIso,
+        createdAt: existingEntry?.createdAt ?? nowIso,
+        updatedAt: nowIso,
+      };
+      const reflectionItem: DailyReflectionItem = {
+        id: reflectionId,
+        entryId,
+        reflectionDate,
+        responses: structuredResponses,
+        moodScore: input.moodScore,
+        createdAt: existingRef?.createdAt ?? nowIso,
         updatedAt: nowIso,
       };
 
       mutateWithRollback(
         (prev) => ({
           ...prev,
-          entries: [newEntry, ...prev.entries],
+          entries: [newEntry, ...prev.entries.filter((e) => e.id !== entryId)],
+          dailyReflections: [
+            reflectionItem,
+            ...(prev.dailyReflections ?? []).filter((r) => r.reflectionDate !== reflectionDate),
+          ],
+        }),
+        cloudEnabled && stateRef.current.signedIn
+          ? () =>
+              cloudSaveDailyReflection({
+                entryId,
+                reflectionId,
+                title,
+                content,
+                startAt: newEntry.startAt,
+                timezone: tz,
+                reflectionDate,
+                responses: structuredResponses,
+                moodScore: input.moodScore,
+                tags: ['reflection', 'daily'],
+              })
+          : undefined
+      );
+      showToast(existingRef ? 'Daily reflection updated.' : 'Daily reflection saved.');
+    },
+    [cloudEnabled, mutateWithRollback, showToast]
+  );
+
+  const updateReminder = React.useCallback(
+    (
+      id: string,
+      patch: {
+        title?: string;
+        description?: string;
+        scheduledAt?: string;
+        recurrence?: RecurrenceFrequency;
+        customIntervalDays?: number;
+        entryId?: string | null;
+      }
+    ) => {
+      const target = stateRef.current.reminders.find((r) => r.id === id);
+      if (!target) return;
+      const nowIso = new Date().toISOString();
+      const settings = stateRef.current.settings;
+      if (target.deviceNotificationId) {
+        void cancelDeviceReminder(target.deviceNotificationId);
+      }
+
+      const nextScheduledAt = patch.scheduledAt ?? target.scheduledAt;
+      const nextRule =
+        patch.recurrence !== undefined
+          ? buildRecurrenceRule(patch.recurrence, patch.customIntervalDays)
+          : target.recurrenceRule;
+
+      const { scheduledDate } = adjustForQuietHours(
+        new Date(nextScheduledAt),
+        settings.quietHoursEnabled,
+        settings.quietHoursStart,
+        settings.quietHoursEnd
+      );
+      const effectiveIso = scheduledDate.toISOString();
+
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          reminders: prev.reminders.map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  title: patch.title !== undefined ? patch.title.trim() : r.title,
+                  description:
+                    patch.description !== undefined ? patch.description.trim() : r.description,
+                  scheduledAt: nextScheduledAt,
+                  nextExecutionAt: patch.scheduledAt ? effectiveIso : r.nextExecutionAt,
+                  status: patch.scheduledAt ? 'scheduled' : r.status,
+                  snoozedUntil: patch.scheduledAt ? null : r.snoozedUntil,
+                  recurrenceRule: nextRule,
+                  entryId: patch.entryId !== undefined ? patch.entryId : r.entryId,
+                  deviceNotificationId: null,
+                  updatedAt: nowIso,
+                }
+              : r
+          ),
         }),
         () =>
-          cloudSaveDailyReflection({
-            entryId,
-            reflectionId,
-            title,
-            content,
-            startAt: nowIso,
-            timezone: tz,
-            reflectionDate,
-            responses: structuredResponses,
-            moodScore: input.moodScore,
-            tags: ['reflection', 'daily'],
+          cloudUpdateReminder(id, {
+            title: patch.title !== undefined ? patch.title.trim() : undefined,
+            description:
+              patch.description !== undefined ? patch.description.trim() : undefined,
+            scheduled_at: patch.scheduledAt,
+            next_execution_at: patch.scheduledAt ? effectiveIso : undefined,
+            status: patch.scheduledAt ? 'scheduled' : undefined,
+            snoozed_until: patch.scheduledAt ? null : undefined,
+            recurrence_rule: patch.recurrence !== undefined ? nextRule : undefined,
+            entry_id: patch.entryId,
+            device_notification_id: null,
           })
       );
-      showToast('Daily reflection saved.');
+
+      void scheduleDeviceReminder({
+        title: patch.title !== undefined ? patch.title.trim() : target.title,
+        body: patch.description !== undefined ? patch.description.trim() : target.description,
+        scheduledAtIso: nextScheduledAt,
+        enabled: settings.inAppNotificationsEnabled,
+        quietHoursEnabled: settings.quietHoursEnabled,
+        quietHoursStart: settings.quietHoursStart,
+        quietHoursEnd: settings.quietHoursEnd,
+      }).then((res) => {
+        if (!res.notificationId) return;
+        setState((prev) => ({
+          ...prev,
+          reminders: prev.reminders.map((r) =>
+            r.id === id ? { ...r, deviceNotificationId: res.notificationId } : r
+          ),
+        }));
+      });
+
+      showToast('Reminder updated.');
     },
-    [cloudEnabled, createEntry, mutateWithRollback, showToast]
+    [mutateWithRollback, showToast]
   );
 
   const createReminder = React.useCallback(
@@ -1261,6 +1480,25 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const nowIso = new Date().toISOString();
       const sug = stateRef.current.suggestions.find((s) => s.id === id);
       if (!sug) return;
+
+      // Fix BUG-007: In cloud mode, delegate directly to atomic allowlisted server route
+      if (cloudEnabled && stateRef.current.signedIn) {
+        mutateWithRollback(
+          (prev) => ({
+            ...prev,
+            suggestions: prev.suggestions.map((s) =>
+              s.id === id ? { ...s, status: 'approved', executionStatus: 'applied' } : s
+            ),
+          }),
+          async () => {
+            await cloudUpdateSuggestion(id, 'approved');
+            await hydrateFromCloud();
+          }
+        );
+        showToast('AI suggestion approved and applied.');
+        return;
+      }
+
       const settings = stateRef.current.settings;
       const newRem: ReminderItem = {
         id: makeUuid(),
@@ -1310,7 +1548,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
       showToast('Approved and scheduled in Life Pulse.');
     },
-    [mutateWithRollback, showToast]
+    [cloudEnabled, hydrateFromCloud, mutateWithRollback, showToast]
   );
 
   const dismissSuggestion = React.useCallback(
@@ -1427,10 +1665,108 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const deleteGoal = React.useCallback(
     (id: string) => {
       mutateWithRollback(
-        (prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }),
+        (prev) => ({
+          ...prev,
+          goals: prev.goals.filter((g) => g.id !== id),
+          milestones: (prev.milestones ?? []).map((m) =>
+            m.goalId === id ? { ...m, goalId: null } : m
+          ),
+        }),
         () => cloudDeleteGoal(id)
       );
       showToast('Goal deleted.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const createMilestone = React.useCallback(
+    (input: { title: string; goalId: string | null; targetDate: string | null }) => {
+      const nowIso = new Date().toISOString();
+      const milestone: MilestoneItem = {
+        id: makeUuid(),
+        goalId: input.goalId || null,
+        entryId: null,
+        title: input.title.trim(),
+        status: 'planned',
+        targetDate: input.targetDate || null,
+        achievedAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      mutateWithRollback(
+        (prev) => ({ ...prev, milestones: [milestone, ...(prev.milestones ?? [])] }),
+        () => cloudCreateMilestone(milestone)
+      );
+      showToast('Milestone added.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const updateMilestone = React.useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<MilestoneItem, 'title' | 'goalId' | 'targetDate' | 'status'>>
+    ) => {
+      const nowIso = new Date().toISOString();
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          milestones: (prev.milestones ?? []).map((m) =>
+            m.id === id
+              ? {
+                  ...m,
+                  title: patch.title !== undefined ? patch.title.trim() : m.title,
+                  goalId: patch.goalId !== undefined ? patch.goalId : m.goalId,
+                  targetDate: patch.targetDate !== undefined ? patch.targetDate : m.targetDate,
+                  status: patch.status ?? m.status,
+                  achievedAt:
+                    patch.status === 'achieved'
+                      ? (m.achievedAt ?? nowIso)
+                      : patch.status
+                        ? null
+                        : m.achievedAt,
+                  updatedAt: nowIso,
+                }
+              : m
+          ),
+        }),
+        () =>
+          cloudUpdateMilestone(id, {
+            title: patch.title !== undefined ? patch.title.trim() : undefined,
+            goal_id: patch.goalId,
+            target_date: patch.targetDate,
+            status: patch.status,
+            achieved_at:
+              patch.status === 'achieved' ? nowIso : patch.status ? null : undefined,
+          })
+      );
+      showToast('Milestone updated.');
+    },
+    [mutateWithRollback, showToast]
+  );
+
+  const toggleMilestoneAchieved = React.useCallback(
+    (id: string) => {
+      const existing = (stateRef.current.milestones ?? []).find((m) => m.id === id);
+      if (!existing) return;
+      triggerLightHaptic();
+      updateMilestone(id, {
+        status: existing.status === 'achieved' ? 'planned' : 'achieved',
+      });
+    },
+    [updateMilestone]
+  );
+
+  const deleteMilestone = React.useCallback(
+    (id: string) => {
+      mutateWithRollback(
+        (prev) => ({
+          ...prev,
+          milestones: (prev.milestones ?? []).filter((m) => m.id !== id),
+        }),
+        () => cloudDeleteMilestone(id)
+      );
+      showToast('Milestone deleted.');
     },
     [mutateWithRollback, showToast]
   );
@@ -1516,6 +1852,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       authSignUp,
       authVerifyEmailOtp,
       authResendVerification,
+      authRequestPasswordReset,
+      authUpdatePassword,
       refreshCloudWorkspace,
       deleteCloudAccount,
       signInLocal,
@@ -1523,14 +1861,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       signOutLocal,
       createEntry,
       updateEntry,
+      publishDraftEntry,
+      removeAttachmentFromEntry,
       toggleEntryComplete,
       rescheduleEntry,
       archiveEntry,
       restoreEntry,
       deleteEntry,
       hideFromOnThisDay,
+      unhideFromOnThisDay,
       saveDailyReflection,
       createReminder,
+      updateReminder,
       snoozeReminder,
       completeReminder,
       dismissReminder,
@@ -1543,6 +1885,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       updateGoal,
       updateGoalProgress,
       deleteGoal,
+      createMilestone,
+      updateMilestone,
+      toggleMilestoneAchieved,
+      deleteMilestone,
       updateProfile,
       updateSettings,
       loadSampleData,
@@ -1567,6 +1913,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       authSignUp,
       authVerifyEmailOtp,
       authResendVerification,
+      authRequestPasswordReset,
+      authUpdatePassword,
       refreshCloudWorkspace,
       deleteCloudAccount,
       signInLocal,
@@ -1574,14 +1922,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       signOutLocal,
       createEntry,
       updateEntry,
+      publishDraftEntry,
+      removeAttachmentFromEntry,
       toggleEntryComplete,
       rescheduleEntry,
       archiveEntry,
       restoreEntry,
       deleteEntry,
       hideFromOnThisDay,
+      unhideFromOnThisDay,
       saveDailyReflection,
       createReminder,
+      updateReminder,
       snoozeReminder,
       completeReminder,
       dismissReminder,
@@ -1594,6 +1946,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       updateGoal,
       updateGoalProgress,
       deleteGoal,
+      createMilestone,
+      updateMilestone,
+      toggleMilestoneAchieved,
+      deleteMilestone,
       updateProfile,
       updateSettings,
       loadSampleData,

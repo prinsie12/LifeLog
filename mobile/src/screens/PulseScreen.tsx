@@ -57,6 +57,7 @@ export function PulseScreen() {
     palette,
     openEntryDetail,
     createReminder,
+    updateReminder,
     snoozeReminder,
     completeReminder,
     dismissReminder,
@@ -75,6 +76,25 @@ export function PulseScreen() {
   const [recurrence, setRecurrence] = React.useState<RecurrenceFrequency>('none');
   const [customDays, setCustomDays] = React.useState(3);
   const [linkedEntryId, setLinkedEntryId] = React.useState<string | null>(null);
+
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editTitle, setEditTitle] = React.useState('');
+  const [editDescription, setEditDescription] = React.useState('');
+  const [editDate, setEditDate] = React.useState<Date>(() => new Date());
+  const [editRecurrence, setEditRecurrence] = React.useState<RecurrenceFrequency>('none');
+
+  const startEditReminder = (rem: (typeof state.reminders)[number]) => {
+    setEditingId(rem.id);
+    setEditTitle(rem.title);
+    setEditDescription(rem.description);
+    setEditDate(new Date(rem.nextExecutionAt ?? rem.scheduledAt));
+    const rule = rem.recurrenceRule?.toUpperCase() ?? '';
+    if (!rule) setEditRecurrence('none');
+    else if (rule.includes('FREQ=WEEKLY')) setEditRecurrence('weekly');
+    else if (rule.includes('FREQ=MONTHLY')) setEditRecurrence('monthly');
+    else if (rule.includes('FREQ=DAILY')) setEditRecurrence('daily');
+    else setEditRecurrence('none');
+  };
 
   const activeReminders = state.reminders
     .filter((r) => r.status === 'scheduled' || r.status === 'snoozed')
@@ -494,6 +514,15 @@ export function PulseScreen() {
                     <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700' }}>+1h</Text>
                   </Pressable>
                   <Pressable
+                    onPress={() => startEditReminder(rem)}
+                    style={[
+                      styles.smallOutline,
+                      { borderColor: palette.line, backgroundColor: palette.surfaceElevated },
+                    ]}
+                  >
+                    <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700' }}>Edit</Text>
+                  </Pressable>
+                  <Pressable
                     onPress={() => dismissReminder(rem.id)}
                     style={[styles.smallOutline, { borderColor: 'transparent' }]}
                   >
@@ -502,6 +531,114 @@ export function PulseScreen() {
                     </Text>
                   </Pressable>
                 </View>
+
+                {editingId === rem.id && (
+                  <View
+                    style={{
+                      borderTopWidth: 1,
+                      borderTopColor: palette.line,
+                      paddingTop: 10,
+                      gap: 8,
+                    }}
+                  >
+                    <Text style={{ fontFamily: MONO_FONT, fontSize: 10, color: palette.inkMuted }}>
+                      EDIT & RESCHEDULE
+                    </Text>
+                    <TextInput
+                      value={editTitle}
+                      onChangeText={setEditTitle}
+                      placeholder="Reminder title"
+                      placeholderTextColor={palette.inkMuted}
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: palette.surfaceElevated,
+                          borderColor: palette.line,
+                          color: palette.ink,
+                        },
+                      ]}
+                    />
+                    <TextInput
+                      value={editDescription}
+                      onChangeText={setEditDescription}
+                      placeholder="Notes (optional)"
+                      placeholderTextColor={palette.inkMuted}
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: palette.surfaceElevated,
+                          borderColor: palette.line,
+                          color: palette.ink,
+                        },
+                      ]}
+                    />
+                    <DateTimeField
+                      label="RESCHEDULE TO"
+                      value={editDate}
+                      onChange={setEditDate}
+                      palette={palette}
+                      mode="datetime"
+                    />
+                    <View style={styles.rowWrap}>
+                      {(['none', 'daily', 'weekly', 'monthly'] as const).map((rec) => {
+                        const active = editRecurrence === rec;
+                        return (
+                          <Pressable
+                            key={rec}
+                            onPress={() => setEditRecurrence(rec)}
+                            style={[
+                              styles.chip,
+                              {
+                                borderColor: active ? palette.accent : palette.line,
+                                backgroundColor: active ? palette.accent : palette.surfaceElevated,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={{
+                                fontFamily: MONO_FONT,
+                                fontSize: 10.5,
+                                fontWeight: '700',
+                                color: active ? palette.accentForeground : palette.inkSecondary,
+                              }}
+                            >
+                              {rec.toUpperCase()}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <View style={styles.rowWrap}>
+                      <Pressable
+                        onPress={() => {
+                          if (!editTitle.trim()) return;
+                          updateReminder(rem.id, {
+                            title: editTitle.trim(),
+                            description: editDescription.trim(),
+                            scheduledAt: editDate.toISOString(),
+                            recurrence: editRecurrence,
+                          });
+                          setEditingId(null);
+                        }}
+                        style={[styles.smallPrimary, { backgroundColor: palette.accent }]}
+                      >
+                        <Text
+                          style={{ color: palette.accentForeground, fontSize: 12, fontWeight: '700' }}
+                        >
+                          Save changes
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setEditingId(null)}
+                        style={[styles.smallOutline, { borderColor: palette.line }]}
+                      >
+                        <Text style={{ color: palette.inkSecondary, fontSize: 12, fontWeight: '700' }}>
+                          Cancel
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
               </GlassSurface>
             ))
           )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import {
   buildOccurrenceKey,
   buildSafePushPayload,

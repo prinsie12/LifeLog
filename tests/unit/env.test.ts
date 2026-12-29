@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   getPublicEnv,
@@ -86,5 +88,15 @@ describe('Environment validation & integration readiness', () => {
     const serialized = JSON.stringify(readiness);
     expect(serialized).not.toContain('sb_secret_private_value');
     expect(serialized).not.toContain('sk-secret-value');
+  });
+
+  it('BUG-000 regression: reads NEXT_PUBLIC_* via static literal process.env accesses for Next.js client bundle inlining', () => {
+    const envSource = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/env.ts'), 'utf8');
+    expect(envSource).toContain('process.env.NEXT_PUBLIC_SUPABASE_URL');
+    expect(envSource).toContain('process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
+    expect(envSource).toContain('process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY');
+    expect(envSource).not.toMatch(/getPublicEnv\([^)]*=\s*process\.env/);
+    expect(envSource).not.toMatch(/getSupabasePublicConfig\([^)]*=\s*process\.env/);
+    expect(envSource).not.toMatch(/requireSupabasePublicConfig\([^)]*=\s*process\.env/);
   });
 });

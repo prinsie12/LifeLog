@@ -38,6 +38,7 @@ export function AuthOnboardingScreen() {
     authSignUp,
     authVerifyEmailOtp,
     authResendVerification,
+    authRequestPasswordReset,
     signInLocal,
     completeOnboarding,
     updateSettings,
@@ -530,6 +531,31 @@ export function AuthOnboardingScreen() {
                           : 'Create private account'}
                     </Text>
                   </Pressable>
+
+                  {cloudEnabled && authTab === 'login' && (
+                    <Pressable
+                      disabled={submitting}
+                      onPress={async () => {
+                        setError(null);
+                        setNotice(null);
+                        setSubmitting(true);
+                        const res = await authRequestPasswordReset(email);
+                        setSubmitting(false);
+                        if (!res.ok) {
+                          setError(res.error ?? 'Could not send password recovery email.');
+                        } else {
+                          setNotice(
+                            `Password recovery link sent to ${email.trim().toLowerCase()}. Open the link to set a new password.`
+                          );
+                        }
+                      }}
+                      style={{ alignSelf: 'center', paddingVertical: 6 }}
+                    >
+                      <Text style={{ fontSize: 12.5, fontWeight: '600', color: palette.inkSecondary }}>
+                        Forgot password? Send recovery email
+                      </Text>
+                    </Pressable>
+                  )}
 
                   {!cloudEnabled && (
                     <Pressable

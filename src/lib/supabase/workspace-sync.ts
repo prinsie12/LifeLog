@@ -6,16 +6,20 @@ import type {
   AiSuggestionStatus,
   AiSuggestionType,
   ContextualSuggestionItem,
+  DailyReflectionItem,
   DeliveryOutcome,
   EntryAttachmentItem,
   GoalItem,
   GoalStatus,
+  MilestoneItem,
+  MilestoneStatus,
   NotificationItem,
   ReflectionPromptResponse,
   ReminderDeliveryLogItem,
   ReminderItem,
   ReminderSource,
   ReminderStatus,
+  ThemePreference,
   TimelineEntryItem,
   TimelineEntryStatus,
   TimelineEntryType,
@@ -28,6 +32,8 @@ const MEDIA_BUCKET = 'lifelog-media';
 const SIGNED_URL_EXPIRY_SECONDS = 3600;
 
 const REALTIME_SYNC_TABLES = [
+  'profiles',
+  'user_settings',
   'timeline_entries',
   'entry_attachments',
   'entry_tag_assignments',
@@ -35,6 +41,8 @@ const REALTIME_SYNC_TABLES = [
   'reminder_logs',
   'notifications',
   'goals',
+  'milestones',
+  'daily_reflections',
   'ai_suggestions',
 ] as const;
 
@@ -131,6 +139,8 @@ export async function fetchSupabaseWorkspaceData(
   const userId = await getAuthenticatedUserId();
 
   const [
+    profileRes,
+    settingsRes,
     entriesRes,
     attachmentsRes,
     tagsRes,
@@ -139,8 +149,12 @@ export async function fetchSupabaseWorkspaceData(
     logsRes,
     notifsRes,
     goalsRes,
+    milestonesRes,
+    reflectionsRes,
     suggestionsRes,
   ] = await Promise.all([
+    supabase.from('profiles').select('*').eq('user_id', userId).maybeSingle(),
+    supabase.from('user_settings').select('*').eq('user_id', userId).maybeSingle(),
     supabase
       .from('timeline_entries')
       .select('*')
@@ -173,6 +187,17 @@ export async function fetchSupabaseWorkspaceData(
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: false }),
+    supabase
+      .from('milestones')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('daily_reflections')
+      .select('*')
+      .eq('user_id', userId)
+      .order('reflection_date', { ascending: false })
+      .limit(90),
     supabase
       .from('ai_suggestions')
       .select('*')
@@ -302,9 +327,38 @@ export async function fetchSupabaseWorkspaceData(
     updatedAt: row.updated_at,
   }));
 
+  const milestones: MilestoneItem[] = (milestonesRes.data ?? []).map((row) => ({
+    id: row.id,
+    goalId: row.goal_id,
+    entryId: row.entry_id,
+    title: row.title,
+    status:
+      row.status === 'achieved' || row.status === 'archived'
+        ? (row.status as MilestoneStatus)
+        : 'planned',
+    targetDate: row.target_date,
+    achievedAt: row.achieved_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+
+  const dailyReflections: DailyReflectionItem[] = (reflectionsRes.data ?? []).map((row) => ({
+    id: row.id,
+    entryId: row.entry_id,
+    reflectionDate: row.reflection_date,
+    responses: Array.isArray(row.responses)
+      ? (row.responses as unknown as ReflectionPromptResponse[])
+      : [],
+    moodScore: row.mood_score,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+
   const suggestions: ContextualSuggestionItem[] = (suggestionsRes.data ?? []).map((row) => ({
     id: row.id,
     suggestionType: (row.suggestion_type as AiSuggestionType) || 'contextual_reminder',
+    actionType: row.action_type,
+    executionStatus: row.execution_status,
     status: row.status as AiSuggestionStatus,
     title: row.title,
     rationale: row.rationale,
@@ -313,15 +367,45 @@ export async function fetchSupabaseWorkspaceData(
     createdAt: row.created_at,
   }));
 
+  const liveProfile: WorkspaceProfile = profileRes.data
+    ? {
+        displayName: profileRes.data.display_name,
+        email: baseProfile.email,
+        timezone: profileRes.data.timezone,
+      }
+    : baseProfile;
+
+  const liveSettings: WorkspaceSettings = settingsRes.data
+    ? {
+        theme:
+          settingsRes.data.theme === 'light' ||
+          settingsRes.data.theme === 'dark' ||
+          settingsRes.data.theme === 'system'
+            ? (settingsRes.data.theme as ThemePreference)
+            : baseSettings.theme,
+        aiEnabled: settingsRes.data.ai_enabled,
+        audioTranscriptionConsent: settingsRes.data.audio_transcription_consent,
+        inAppNotificationsEnabled: settingsRes.data.in_app_notifications_enabled,
+        webPushEnabled: settingsRes.data.web_push_enabled,
+        quietHoursEnabled: Boolean(
+          settingsRes.data.quiet_hours_start && settingsRes.data.quiet_hours_end
+        ),
+        quietHoursStart: settingsRes.data.quiet_hours_start?.slice(0, 5) ?? '22:00',
+        quietHoursEnd: settingsRes.data.quiet_hours_end?.slice(0, 5) ?? '07:00',
+      }
+    : baseSettings;
+
   return {
     version: 1,
-    profile: baseProfile,
-    settings: baseSettings,
+    profile: liveProfile,
+    settings: liveSettings,
     entries,
     reminders,
     reminderLogs,
     notifications,
     goals,
+    milestones,
+    dailyReflections,
     suggestions,
   };
 }
@@ -493,6 +577,35 @@ export async function persistUpdateEntry(
   }
 }
 
+export async function persistDeleteAttachment(attachmentId: string): Promise<void> {
+  const supabase = createClient();
+  const userId = await getAuthenticatedUserId();
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('entry_attachments')
+    .select('id, storage_path')
+    .eq('id', attachmentId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (fetchErr) throw fetchErr;
+  if (!existing) return;
+
+  if (existing.storage_path) {
+    const { error: storageErr } = await supabase.storage
+      .from(MEDIA_BUCKET)
+      .remove([existing.storage_path]);
+    if (storageErr) throw storageErr;
+  }
+
+  const { error: deleteErr } = await supabase
+    .from('entry_attachments')
+    .delete()
+    .eq('id', attachmentId)
+    .eq('user_id', userId);
+  if (deleteErr) throw deleteErr;
+}
+
 export async function persistDeleteEntry(id: string): Promise<void> {
   const supabase = createClient();
   const userId = await getAuthenticatedUserId();
@@ -528,11 +641,11 @@ export async function persistAtomicDailyReflection(input: {
   responses: ReflectionPromptResponse[];
   moodScore: number | null;
   tags?: string[];
-}): Promise<void> {
+}): Promise<{ entryId: string; reflectionId: string }> {
   const supabase = createClient();
   await getAuthenticatedUserId();
 
-  const { error } = await supabase.rpc('save_daily_reflection', {
+  const { data, error } = await supabase.rpc('save_daily_reflection', {
     p_entry_id: input.entryId,
     p_reflection_id: input.reflectionId,
     p_title: input.title,
@@ -545,6 +658,11 @@ export async function persistAtomicDailyReflection(input: {
     p_tags: input.tags ?? ['reflection', 'daily'],
   });
   if (error) throw error;
+  const first = data?.[0];
+  return {
+    entryId: first?.entry_id ?? input.entryId,
+    reflectionId: first?.reflection_id ?? input.reflectionId,
+  };
 }
 
 export async function persistCreateReminder(
@@ -712,6 +830,47 @@ export async function persistDeleteGoal(id: string): Promise<void> {
   const userId = await getAuthenticatedUserId();
   const { error } = await supabase
     .from('goals')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function persistCreateMilestone(milestone: MilestoneItem): Promise<void> {
+  const supabase = createClient();
+  const userId = await getAuthenticatedUserId();
+  const { error } = await supabase.from('milestones').insert({
+    id: milestone.id,
+    user_id: userId,
+    goal_id: milestone.goalId,
+    entry_id: milestone.entryId,
+    title: milestone.title,
+    status: milestone.status,
+    target_date: milestone.targetDate,
+    achieved_at: milestone.achievedAt,
+  });
+  if (error) throw error;
+}
+
+export async function persistUpdateMilestone(
+  id: string,
+  patch: Database['public']['Tables']['milestones']['Update']
+): Promise<void> {
+  const supabase = createClient();
+  const userId = await getAuthenticatedUserId();
+  const { error } = await supabase
+    .from('milestones')
+    .update(patch)
+    .eq('id', id)
+    .eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function persistDeleteMilestone(id: string): Promise<void> {
+  const supabase = createClient();
+  const userId = await getAuthenticatedUserId();
+  const { error } = await supabase
+    .from('milestones')
     .delete()
     .eq('id', id)
     .eq('user_id', userId);

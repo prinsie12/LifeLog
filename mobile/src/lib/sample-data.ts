@@ -39,6 +39,8 @@ export function createInitialMobileState(): MobileWorkspaceState {
     notifications: [],
     suggestions: [],
     goals: [],
+    milestones: [],
+    dailyReflections: [],
   };
 }
 

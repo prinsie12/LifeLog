@@ -27,6 +27,8 @@ export type DeliveryStatus = 'pending' | 'delivered' | 'failed' | 'retrying';
 
 export type GoalStatus = 'active' | 'completed' | 'archived';
 
+export type MilestoneStatus = 'planned' | 'achieved' | 'archived';
+
 export type AiSuggestionType =
   | 'contextual_reminder'
   | 'follow_up'
@@ -124,12 +126,36 @@ export interface NotificationItem {
 export interface ContextualSuggestionItem {
   id: string;
   suggestionType: AiSuggestionType;
+  actionType?: string;
+  executionStatus?: string;
   status: AiSuggestionStatus;
   title: string;
   rationale: string;
   suggestedAt: string; // UTC ISO
   sourceEntryIds: string[];
   createdAt: string;
+}
+
+export interface MilestoneItem {
+  id: string;
+  goalId: string | null;
+  entryId: string | null;
+  title: string;
+  status: MilestoneStatus;
+  targetDate: string | null; // YYYY-MM-DD
+  achievedAt: string | null; // UTC ISO
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DailyReflectionItem {
+  id: string;
+  entryId: string | null;
+  reflectionDate: string; // YYYY-MM-DD
+  responses: ReflectionPromptResponse[];
+  moodScore: number | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface GoalItem {
@@ -176,4 +202,6 @@ export interface WorkspaceState {
   notifications: NotificationItem[];
   suggestions: ContextualSuggestionItem[];
   goals: GoalItem[];
+  milestones: MilestoneItem[];
+  dailyReflections: DailyReflectionItem[];
 }

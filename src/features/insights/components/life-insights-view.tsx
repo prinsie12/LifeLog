@@ -1,13 +1,14 @@
 'use client';
 
 import * as React from 'react';
-import { BarChart3, BookOpen, Flag, Pencil, Plus, Target, Trash2 } from 'lucide-react';
+import { BarChart3, BookOpen, Check, Flag, Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import { useWorkspace } from '@/components/providers/workspace-provider';
 import { ENTRY_TYPE_META } from '@/components/timeline/entry-meta';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { AiIntelligencePanel } from '@/features/insights/components/ai-intelligence-panel';
 import {
   computeLifeInsights,
@@ -33,6 +34,10 @@ export function LifeInsightsView() {
     updateGoal,
     updateGoalProgress,
     deleteGoal,
+    createMilestone,
+    updateMilestone,
+    toggleMilestoneAchieved,
+    deleteMilestone,
   } = useWorkspace();
 
   const timeZone = state.profile.timezone;
@@ -41,6 +46,31 @@ export function LifeInsightsView() {
   const [goalTitle, setGoalTitle] = React.useState('');
   const [goalDescription, setGoalDescription] = React.useState('');
   const [goalTargetDate, setGoalTargetDate] = React.useState('');
+
+  const [showMilestoneForm, setShowMilestoneForm] = React.useState(false);
+  const [milestoneTitle, setMilestoneTitle] = React.useState('');
+  const [milestoneGoalId, setMilestoneGoalId] = React.useState('');
+  const [milestoneTargetDate, setMilestoneTargetDate] = React.useState('');
+  const [editingMilestoneId, setEditingMilestoneId] = React.useState<string | null>(null);
+  const [editMilestoneTitle, setEditMilestoneTitle] = React.useState('');
+  const [editMilestoneGoalId, setEditMilestoneGoalId] = React.useState('');
+  const [editMilestoneTargetDate, setEditMilestoneTargetDate] = React.useState('');
+
+  const handleAddMilestone = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!milestoneTitle.trim()) return;
+    createMilestone({
+      title: milestoneTitle.trim(),
+      goalId: milestoneGoalId || null,
+      targetDate: milestoneTargetDate || null,
+    });
+    setMilestoneTitle('');
+    setMilestoneGoalId('');
+    setMilestoneTargetDate('');
+    setShowMilestoneForm(false);
+  };
+
+  const relationalMilestones = state.milestones ?? [];
 
   const [editingGoalId, setEditingGoalId] = React.useState<string | null>(null);
   const [editGoalTitle, setEditGoalTitle] = React.useState('');
@@ -391,32 +421,216 @@ export function LifeInsightsView() {
         )}
       </section>
 
-      {/* Personal Milestones */}
+      {/* Relational Goal Milestones (public.milestones) & Timeline Milestones */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
           <div className="flex items-center gap-2">
             <Flag className="size-3.5 text-ink-muted" aria-hidden="true" />
             <h2 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink">
-              03 — Personal Milestones ({milestones.length})
+              03 — Goal & Personal Milestones ({relationalMilestones.length + milestones.length})
             </h2>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => openQuickCapture({ defaultType: 'milestone' })}
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            Add milestone
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowMilestoneForm((v) => !v)}
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              {showMilestoneForm ? 'Cancel' : 'Add goal milestone'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => openQuickCapture({ defaultType: 'milestone' })}
+            >
+              Timeline milestone
+            </Button>
+          </div>
         </div>
 
-        {milestones.length === 0 ? (
+        {showMilestoneForm && (
+          <form
+            onSubmit={handleAddMilestone}
+            className="rounded-lg border border-line bg-surface p-4 grid gap-3 sm:grid-cols-3"
+          >
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="milestone-title" required>
+                Milestone title
+              </Label>
+              <Input
+                id="milestone-title"
+                placeholder="e.g. Complete first 10K benchmark run"
+                value={milestoneTitle}
+                onChange={(e) => setMilestoneTitle(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="milestone-date">Target date (optional)</Label>
+              <Input
+                id="milestone-date"
+                type="date"
+                value={milestoneTargetDate}
+                onChange={(e) => setMilestoneTargetDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="milestone-goal">Link to goal (optional)</Label>
+              <Select
+                id="milestone-goal"
+                value={milestoneGoalId}
+                onChange={(e) => setMilestoneGoalId(e.target.value)}
+              >
+                <option value="">Standalone milestone</option>
+                {state.goals.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.title}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="flex items-end justify-end">
+              <Button type="submit" size="sm">
+                Save milestone
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {relationalMilestones.length > 0 && (
+          <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+            {relationalMilestones.map((ms) => {
+              const linkedGoal = ms.goalId
+                ? state.goals.find((g) => g.id === ms.goalId) ?? null
+                : null;
+              const isEditingMs = editingMilestoneId === ms.id;
+              return (
+                <div key={ms.id} className="px-4 py-3 space-y-2">
+                  {isEditingMs ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!editMilestoneTitle.trim()) return;
+                        updateMilestone(ms.id, {
+                          title: editMilestoneTitle.trim(),
+                          goalId: editMilestoneGoalId || null,
+                          targetDate: editMilestoneTargetDate || null,
+                        });
+                        setEditingMilestoneId(null);
+                      }}
+                      className="grid gap-2 sm:grid-cols-3"
+                    >
+                      <Input
+                        value={editMilestoneTitle}
+                        onChange={(e) => setEditMilestoneTitle(e.target.value)}
+                        className="sm:col-span-2"
+                        required
+                      />
+                      <Input
+                        type="date"
+                        value={editMilestoneTargetDate}
+                        onChange={(e) => setEditMilestoneTargetDate(e.target.value)}
+                      />
+                      <Select
+                        value={editMilestoneGoalId}
+                        onChange={(e) => setEditMilestoneGoalId(e.target.value)}
+                        className="sm:col-span-2"
+                      >
+                        <option value="">Standalone milestone</option>
+                        {state.goals.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.title}
+                          </option>
+                        ))}
+                      </Select>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditingMilestoneId(null)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button type="submit" size="sm">
+                          Save
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleMilestoneAchieved(ms.id)}
+                          aria-label={`Toggle milestone ${ms.title}`}
+                          className={cn(
+                            'flex size-5 shrink-0 items-center justify-center rounded border transition-colors cursor-pointer',
+                            ms.status === 'achieved'
+                              ? 'border-accent bg-accent text-accent-foreground'
+                              : 'border-line-strong bg-canvas text-transparent hover:border-accent'
+                          )}
+                        >
+                          <Check className="size-3" aria-hidden="true" />
+                        </button>
+                        <div className="min-w-0">
+                          <p
+                            className={cn(
+                              'truncate text-sm font-medium text-ink',
+                              ms.status === 'achieved' && 'line-through text-ink-muted'
+                            )}
+                          >
+                            {ms.title}
+                          </p>
+                          <p className="font-mono text-[11px] text-ink-muted">
+                            {linkedGoal ? `Goal: ${linkedGoal.title}` : 'Goal milestone'}
+                            {ms.targetDate ? ` · Target ${ms.targetDate}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Badge variant={ms.status === 'achieved' ? 'success' : 'neutral'}>
+                          {ms.status}
+                        </Badge>
+                        <button
+                          type="button"
+                          aria-label={`Edit milestone ${ms.title}`}
+                          onClick={() => {
+                            setEditingMilestoneId(ms.id);
+                            setEditMilestoneTitle(ms.title);
+                            setEditMilestoneGoalId(ms.goalId ?? '');
+                            setEditMilestoneTargetDate(ms.targetDate ?? '');
+                          }}
+                          className="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
+                        >
+                          <Pencil className="size-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete milestone ${ms.title}`}
+                          onClick={() => deleteMilestone(ms.id)}
+                          className="rounded p-1 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger cursor-pointer"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {relationalMilestones.length === 0 && milestones.length === 0 ? (
           <p className="rounded-lg border border-line bg-surface px-4 py-5 text-xs text-ink-muted">
-            Record key achievements or upcoming checkpoints as Milestone entries to track them
-            chronologically here.
+            Add goal-linked checkpoints above or record chronological Milestone entries on your
+            timeline.
           </p>
-        ) : (
+        ) : milestones.length > 0 ? (
           <div className="divide-y divide-line rounded-lg border border-line bg-surface">
             {milestones.map((ms) => (
               <button
@@ -442,7 +656,7 @@ export function LifeInsightsView() {
               </button>
             ))}
           </div>
-        )}
+        ) : null}
       </section>
 
       {/* Grounded Period Summary with Entry Citations */}

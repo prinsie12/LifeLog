@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     'supabase/.temp/**',
     'supabase/functions/**',
     'mobile/**',
+    'playwright-report/**',
+    'test-results/**',
   ]),
   {
     rules: {

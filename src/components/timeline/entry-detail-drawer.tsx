@@ -55,12 +55,14 @@ function EntryDetailDrawerContent({
     state,
     openEntryDetail,
     updateEntry,
+    publishDraftEntry,
     toggleEntryComplete,
     rescheduleEntry,
     archiveEntry,
     restoreEntry,
     deleteEntry,
     addAttachmentToEntry,
+    removeAttachmentFromEntry,
     createReminder,
   } = useWorkspace();
 
@@ -186,6 +188,17 @@ function EntryDetailDrawerContent({
     mode === 'supabase' && serverRelated.length > 0 ? serverRelated : localRelatedFallback
   ).filter((item) => !dismissedRelatedIds.includes(item.entryId));
 
+  const startEditing = () => {
+    setEditTitle(entry.title);
+    setEditContent(entry.content);
+    setEditType(entry.type);
+    setEditStatus(entry.status);
+    setEditStartLocal(isoToLocalDateTimeInput(entry.startAt));
+    setEditTags(entry.tags.join(', '));
+    setEditCollection(entry.collection ?? '');
+    setIsEditing(true);
+  };
+
   const handleSaveEdit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!editTitle.trim()) return;
@@ -252,7 +265,7 @@ function EntryDetailDrawerContent({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setIsEditing(true)}
+                onClick={startEditing}
               >
                 <Edit3 className="size-3.5" aria-hidden="true" />
                 Edit
@@ -416,6 +429,18 @@ function EntryDetailDrawerContent({
               )}
 
               <div className="flex flex-wrap items-center gap-2 border-y border-line py-3">
+                {entry.isDraft && !entry.archivedAt && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => publishDraftEntry(entry.id)}
+                  >
+                    <Check className="size-3.5" aria-hidden="true" />
+                    Publish draft
+                  </Button>
+                )}
+
                 {entry.type === 'activity' && !entry.archivedAt && (
                   <Button
                     type="button"
@@ -486,9 +511,19 @@ function EntryDetailDrawerContent({
                             <audio controls src={att.previewUrl} className="w-full" />
                           </div>
                         )}
-                        <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-ink-muted">
+                        <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-2 text-xs text-ink-muted">
                           <span className="truncate">{att.fileName}</span>
-                          <span className="font-mono">{(att.sizeBytes / 1024).toFixed(1)} KB</span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-mono">{(att.sizeBytes / 1024).toFixed(1)} KB</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove attachment ${att.fileName}`}
+                              onClick={() => removeAttachmentFromEntry(entry.id, att.id)}
+                              className="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-status-danger cursor-pointer"
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -695,7 +730,7 @@ export function EntryDetailDrawer() {
   if (!entry) return null;
   return (
     <EntryDetailDrawerContent
-      key={`${entry.id}-${entry.updatedAt}`}
+      key={entry.id}
       entry={entry}
       onClose={closeEntryDetail}
     />

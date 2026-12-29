@@ -24,6 +24,7 @@ export function DailyReflectionModal() {
   const [gratitude, setGratitude] = React.useState('');
   const [tomorrowFocus, setTomorrowFocus] = React.useState('');
   const [mood, setMood] = React.useState<number | null>(null);
+  const [editingToday, setEditingToday] = React.useState(false);
 
   const [assistLoading, setAssistLoading] = React.useState(false);
   const [assistError, setAssistError] = React.useState<string | null>(null);
@@ -33,21 +34,34 @@ export function DailyReflectionModal() {
     suggestedQuestions: string[];
   } | null>(null);
 
+  const hydratedRefId = React.useRef<string | null>(null);
+
   React.useEffect(() => {
-    if (!reflectionOpen) return;
-    setHighlight('');
-    setGratitude('');
-    setTomorrowFocus('');
-    setMood(null);
+    if (!reflectionOpen) {
+      hydratedRefId.current = null;
+      return;
+    }
+    const todayKey = getDateKey(new Date(), state.profile.timezone);
+    const existing = (state.dailyReflections ?? []).find(
+      (r) => r.reflectionDate === todayKey
+    );
+    const nextId = existing?.id ?? '__none__';
+    if (hydratedRefId.current === nextId) return;
+    hydratedRefId.current = nextId;
+    setEditingToday(Boolean(existing));
+    setHighlight(existing?.responses[0]?.answer ?? '');
+    setGratitude(existing?.responses[1]?.answer ?? '');
+    setTomorrowFocus(existing?.responses[2]?.answer ?? '');
+    setMood(existing?.moodScore ?? null);
     setAssistError(null);
     setAssistData(null);
-  }, [reflectionOpen]);
+  }, [reflectionOpen, state.dailyReflections, state.profile.timezone]);
 
   const handleRequestAssist = async () => {
     setAssistLoading(true);
     setAssistError(null);
     const res = await callMobileReflectionAssist({
-      date: getDateKey(new Date()),
+      date: getDateKey(new Date(), state.profile.timezone),
       draftHighlight: highlight || undefined,
       draftGratitude: gratitude || undefined,
       draftNotes: tomorrowFocus || undefined,
@@ -228,7 +242,7 @@ export function DailyReflectionModal() {
             style={[styles.saveBtn, { backgroundColor: palette.accent }]}
           >
             <Text style={{ color: palette.accentForeground, fontSize: 15, fontWeight: '700' }}>
-              Save reflection to timeline
+              {editingToday ? "Update today's reflection" : 'Save reflection to timeline'}
             </Text>
           </Pressable>
         </View>

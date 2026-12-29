@@ -101,12 +101,36 @@ export interface NotificationItem {
 
 export interface ContextualSuggestionItem {
   id: string;
+  actionType?: string;
+  executionStatus?: string;
   status: 'pending' | 'approved' | 'dismissed';
   title: string;
   rationale: string;
   suggestedAt: string;
   sourceEntryIds: string[];
   createdAt: string;
+}
+
+export interface MilestoneItem {
+  id: string;
+  goalId: string | null;
+  entryId: string | null;
+  title: string;
+  status: 'planned' | 'achieved' | 'archived';
+  targetDate: string | null;
+  achievedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DailyReflectionItem {
+  id: string;
+  entryId: string | null;
+  reflectionDate: string;
+  responses: Array<{ prompt: string; answer: string }>;
+  moodScore: number | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface GoalItem {
@@ -144,4 +168,6 @@ export interface MobileWorkspaceState {
   notifications: NotificationItem[];
   suggestions: ContextualSuggestionItem[];
   goals: GoalItem[];
+  milestones: MilestoneItem[];
+  dailyReflections: DailyReflectionItem[];
 }

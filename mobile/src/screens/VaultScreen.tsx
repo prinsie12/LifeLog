@@ -34,6 +34,7 @@ const DATE_PRESETS: Array<{ value: VaultDatePreset; label: string }> = [
 
 export function VaultScreen() {
   const { cloudEnabled, state, palette, openQuickCapture, openEntryDetail } = useWorkspace();
+  const tz = state.profile.timezone;
   const [layout, setLayout] = React.useState<VaultLayout>('gallery');
   const [search, setSearch] = React.useState('');
   const [mediaFilter, setMediaFilter] = React.useState<VaultMediaFilter>('all');
@@ -111,8 +112,10 @@ export function VaultScreen() {
       !matchesVaultDateRange(
         e.startAt,
         datePreset,
-        datePreset === 'custom' ? getDateKey(customStart) : null,
-        datePreset === 'custom' ? getDateKey(customEnd) : null
+        datePreset === 'custom' ? getDateKey(customStart, tz) : null,
+        datePreset === 'custom' ? getDateKey(customEnd, tz) : null,
+        new Date(),
+        tz
       )
     ) {
       return false;
@@ -441,7 +444,7 @@ export function VaultScreen() {
                   )}
                   <View style={styles.vaultBody}>
                     <Text style={{ fontSize: 11, fontWeight: '600', color: palette.inkMuted }}>
-                      {formatShortDate(item.startAt)}
+                      {formatShortDate(item.startAt, tz)}
                     </Text>
                     <Text
                       style={{ fontSize: 15, fontWeight: '700', color: palette.ink }}
@@ -513,7 +516,7 @@ export function VaultScreen() {
                     {item.title}
                   </Text>
                   <Text style={{ fontSize: 11.5, color: palette.inkMuted }} numberOfLines={1}>
-                    {formatShortDate(item.startAt)}
+                    {formatShortDate(item.startAt, tz)}
                     {item.collection ? ` · ${item.collection}` : ''}
                     {hasAudio ? ' · Voice' : ''}
                   </Text>

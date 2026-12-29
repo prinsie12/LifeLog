@@ -35,6 +35,8 @@ export function createEmptyWorkspaceState(timezone = 'UTC'): WorkspaceState {
     notifications: [],
     suggestions: [],
     goals: [],
+    milestones: [],
+    dailyReflections: [],
   };
 }
 

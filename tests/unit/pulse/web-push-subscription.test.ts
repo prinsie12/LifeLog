@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { urlBase64ToUint8Array } from '@/lib/notifications/web-push-client';
 import { DELETE, GET, POST } from '@/app/api/notifications/subscriptions/route';
 

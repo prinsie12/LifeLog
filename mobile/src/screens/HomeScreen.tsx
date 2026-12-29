@@ -33,19 +33,21 @@ export function HomeScreen() {
     toggleEntryComplete,
     rescheduleEntry,
     hideFromOnThisDay,
+    unhideFromOnThisDay,
     completeReminder,
     snoozeReminder,
     loadSampleData,
   } = useWorkspace();
 
+  const tz = state.profile.timezone;
   const now = new Date();
-  const todayKey = getDateKey(now);
-  const greeting = getGreeting(now);
-  const fullDate = formatFullDate(now);
+  const todayKey = getDateKey(now, tz);
+  const greeting = getGreeting(now, tz);
+  const fullDate = formatFullDate(now, tz);
 
   const activeEntries = state.entries.filter((e) => !e.archivedAt && !e.isDraft);
   const todayEntries = activeEntries
-    .filter((e) => getDateKey(new Date(e.startAt)) === todayKey)
+    .filter((e) => getDateKey(new Date(e.startAt), tz) === todayKey)
     .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
 
   const todayActivities = todayEntries.filter((e) => e.type === 'activity');
@@ -53,8 +55,14 @@ export function HomeScreen() {
   const pct =
     todayActivities.length > 0 ? Math.round((todayDone / todayActivities.length) * 100) : 0;
 
-  const unfinished = getUnfinishedActivities(state.entries, todayKey);
-  const onThisDay = getOnThisDayItems(state.entries, now);
+  const unfinished = getUnfinishedActivities(state.entries, todayKey, tz);
+  const onThisDay = getOnThisDayItems(state.entries, now, tz);
+  const hiddenOnThisDay = getOnThisDayItems(
+    state.entries.map((e) => ({ ...e, hiddenFromOnThisDay: false })),
+    now,
+    tz
+  ).filter((item) => state.entries.some((raw) => raw.id === item.entry.id && raw.hiddenFromOnThisDay));
+  const [showHiddenOtd, setShowHiddenOtd] = React.useState(false);
   const upcomingReminders = state.reminders
     .filter((r) => r.status === 'scheduled' || r.status === 'snoozed')
     .sort(
@@ -438,6 +446,36 @@ export function HomeScreen() {
                 </GlassSurface>
               );
             })}
+          </View>
+        )}
+
+        {hiddenOnThisDay.length > 0 && (
+          <View style={{ gap: 8, marginTop: 4 }}>
+            <Pressable onPress={() => setShowHiddenOtd((v) => !v)}>
+              <Text style={[styles.monoLink, { color: palette.inkMuted }]}>
+                {showHiddenOtd
+                  ? `HIDE HIDDEN (${hiddenOnThisDay.length})`
+                  : `SHOW HIDDEN (${hiddenOnThisDay.length})`}
+              </Text>
+            </Pressable>
+            {showHiddenOtd &&
+              hiddenOnThisDay.map(({ entry, yearsAgo }) => (
+                <GlassSurface key={entry.id} palette={palette} radius={10} contentStyle={styles.otdCard}>
+                  <View style={styles.sectionHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: palette.inkSecondary }}>
+                        {entry.title}
+                      </Text>
+                      <Text style={{ fontFamily: MONO_FONT, fontSize: 10, color: palette.inkMuted }}>
+                        {yearsAgo === 1 ? '1 year ago' : `${yearsAgo} years ago`}
+                      </Text>
+                    </View>
+                    <Pressable onPress={() => unhideFromOnThisDay(entry.id)}>
+                      <Text style={[styles.monoLink, { color: palette.ink }]}>RESTORE</Text>
+                    </Pressable>
+                  </View>
+                </GlassSurface>
+              ))}
           </View>
         )}
       </View>

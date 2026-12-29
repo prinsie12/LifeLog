@@ -27,6 +27,9 @@ export function InsightsScreen() {
     updateGoal,
     updateGoalProgress,
     deleteGoal,
+    createMilestone,
+    toggleMilestoneAchieved,
+    deleteMilestone,
   } = useWorkspace();
 
   const [windowMode, setWindowMode] = React.useState<InsightsWindow>('month');
@@ -34,13 +37,23 @@ export function InsightsScreen() {
   const [goalTitle, setGoalTitle] = React.useState('');
   const [goalDesc, setGoalDesc] = React.useState('');
 
+  const [showMilestoneForm, setShowMilestoneForm] = React.useState(false);
+  const [milestoneTitle, setMilestoneTitle] = React.useState('');
+  const [milestoneGoalId, setMilestoneGoalId] = React.useState<string | null>(null);
+
   const [editingGoalId, setEditingGoalId] = React.useState<string | null>(null);
   const [editGoalTitle, setEditGoalTitle] = React.useState('');
   const [editGoalDesc, setEditGoalDesc] = React.useState('');
 
-  const metrics = computeMobileInsights(state.entries, windowMode, new Date());
+  const metrics = computeMobileInsights(
+    state.entries,
+    windowMode,
+    new Date(),
+    state.profile.timezone
+  );
   const maxDay = Math.max(1, ...metrics.cadence.map((c) => c.count));
 
+  const relationalMilestones = state.milestones ?? [];
   const milestones = state.entries
     .filter((e) => !e.archivedAt && !e.isDraft && e.type === 'milestone')
     .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime());
@@ -381,24 +394,157 @@ export function InsightsScreen() {
       <View style={styles.section}>
         <SectionHeader
           index="03"
-          title={`Milestones (${milestones.length})`}
+          title={`Milestones (${relationalMilestones.length + milestones.length})`}
           palette={palette}
           right={
-            <Pressable onPress={() => openQuickCapture({ type: 'milestone' })}>
+            <Pressable onPress={() => setShowMilestoneForm((v) => !v)}>
               <Text style={{ fontFamily: MONO_FONT, fontSize: 10.5, fontWeight: '700', color: palette.ink }}>
-                + ADD MILESTONE
+                {showMilestoneForm ? 'CANCEL' : '+ ADD MILESTONE'}
               </Text>
             </Pressable>
           }
         />
-        {milestones.length === 0 ? (
+
+        {showMilestoneForm && (
+          <GlassSurface palette={palette} radius={16} contentStyle={styles.cardPad}>
+            <TextInput
+              value={milestoneTitle}
+              onChangeText={setMilestoneTitle}
+              placeholder="Milestone title..."
+              placeholderTextColor={palette.inkMuted}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surfaceElevated,
+                  borderColor: palette.line,
+                  color: palette.ink,
+                },
+              ]}
+            />
+            {state.goals.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                <Pressable
+                  onPress={() => setMilestoneGoalId(null)}
+                  style={[
+                    styles.stepBtn,
+                    {
+                      borderColor: milestoneGoalId === null ? palette.accent : palette.line,
+                      backgroundColor: milestoneGoalId === null ? palette.accent : palette.surface,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color: milestoneGoalId === null ? palette.accentForeground : palette.inkSecondary,
+                    }}
+                  >
+                    Standalone
+                  </Text>
+                </Pressable>
+                {state.goals.map((g) => {
+                  const active = milestoneGoalId === g.id;
+                  return (
+                    <Pressable
+                      key={g.id}
+                      onPress={() => setMilestoneGoalId(g.id)}
+                      style={[
+                        styles.stepBtn,
+                        {
+                          borderColor: active ? palette.accent : palette.line,
+                          backgroundColor: active ? palette.accent : palette.surface,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '700',
+                          color: active ? palette.accentForeground : palette.inkSecondary,
+                        }}
+                      >
+                        {g.title}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+            <Pressable
+              onPress={() => {
+                if (milestoneTitle.trim()) {
+                  createMilestone({
+                    title: milestoneTitle.trim(),
+                    goalId: milestoneGoalId,
+                    targetDate: null,
+                  });
+                  setMilestoneTitle('');
+                  setMilestoneGoalId(null);
+                  setShowMilestoneForm(false);
+                }
+              }}
+              style={[styles.saveBtn, { backgroundColor: palette.accent }]}
+            >
+              <Text style={{ color: palette.accentForeground, fontWeight: '700' }}>
+                Save goal milestone
+              </Text>
+            </Pressable>
+          </GlassSurface>
+        )}
+
+        {relationalMilestones.length > 0 && (
+          <GlassSurface palette={palette} radius={16} contentStyle={styles.cardPad}>
+            {relationalMilestones.map((ms, idx) => {
+              const linkedGoal = ms.goalId
+                ? state.goals.find((g) => g.id === ms.goalId) ?? null
+                : null;
+              return (
+                <View
+                  key={ms.id}
+                  style={[
+                    styles.milestoneRow,
+                    idx > 0 && { borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 10 },
+                  ]}
+                >
+                  <Pressable onPress={() => toggleMilestoneAchieved(ms.id)} hitSlop={8}>
+                    <Ionicons
+                      name={ms.status === 'achieved' ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={palette.ink}
+                    />
+                  </Pressable>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        color: palette.ink,
+                        textDecorationLine: ms.status === 'achieved' ? 'line-through' : 'none',
+                      }}
+                    >
+                      {ms.title}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: palette.inkMuted }}>
+                      {linkedGoal ? `Goal: ${linkedGoal.title}` : 'Goal milestone'} · {ms.status}
+                    </Text>
+                  </View>
+                  <Pressable onPress={() => deleteMilestone(ms.id)} hitSlop={8}>
+                    <Ionicons name="trash-outline" size={16} color={palette.inkMuted} />
+                  </Pressable>
+                </View>
+              );
+            })}
+          </GlassSurface>
+        )}
+
+        {relationalMilestones.length === 0 && milestones.length === 0 ? (
           <GlassSurface palette={palette} radius={18} contentStyle={styles.cardPad}>
             <Text style={{ fontSize: 12.5, color: palette.inkMuted, textAlign: 'center' }}>
-              Record major achievements or upcoming checkpoints as Milestone entries to track them
-              here.
+              Add goal milestones above or capture chronological Milestone entries on your timeline.
             </Text>
           </GlassSurface>
-        ) : (
+        ) : milestones.length > 0 ? (
           <GlassSurface palette={palette} radius={18} contentStyle={styles.cardPad}>
             {milestones.map((ms, idx) => (
               <Pressable
@@ -425,14 +571,14 @@ export function InsightsScreen() {
                     {ms.title}
                   </Text>
                   <Text style={{ fontSize: 11, color: palette.inkMuted }}>
-                    {formatShortDate(ms.startAt)} · {ms.status}
+                    {formatShortDate(ms.startAt, state.profile.timezone)} · {ms.status}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={15} color={palette.inkMuted} />
               </Pressable>
             ))}
           </GlassSurface>
-        )}
+        ) : null}
       </View>
 
       {metrics.citedEntries.length > 0 && (

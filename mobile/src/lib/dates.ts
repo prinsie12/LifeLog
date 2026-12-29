@@ -8,7 +8,34 @@ export function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-export function getDateKey(date: Date): string {
+function safeTimeZone(timeZone?: string): string | undefined {
+  if (!timeZone || !timeZone.trim()) return undefined;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone }).format(new Date(0));
+    return timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
+export function getDateKey(date: Date, timeZone?: string): string {
+  const tz = safeTimeZone(timeZone);
+  if (tz) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(date);
+      const y = parts.find((p) => p.type === 'year')?.value;
+      const m = parts.find((p) => p.type === 'month')?.value;
+      const d = parts.find((p) => p.type === 'day')?.value;
+      if (y && m && d) return `${y}-${m}-${d}`;
+    } catch {
+      // Fallback to device local time below
+    }
+  }
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
 
@@ -20,17 +47,46 @@ export function parseDateKey(key: string): Date {
 export function addDaysToKey(dateKey: string, delta: number): string {
   const dt = parseDateKey(dateKey);
   dt.setDate(dt.getDate() + delta);
-  return getDateKey(dt);
+  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
 }
 
-export function getGreeting(date: Date): string {
-  const h = date.getHours();
+export function getGreeting(date: Date, timeZone?: string): string {
+  const tz = safeTimeZone(timeZone);
+  let h = date.getHours();
+  if (tz) {
+    try {
+      const hourPart = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hour: '2-digit',
+        hourCycle: 'h23',
+      })
+        .formatToParts(date)
+        .find((p) => p.type === 'hour')?.value;
+      if (hourPart !== undefined) h = Number(hourPart);
+    } catch {
+      // fallback
+    }
+  }
   if (h >= 5 && h < 12) return 'Good morning';
   if (h >= 12 && h < 17) return 'Good afternoon';
   return 'Good evening';
 }
 
-export function formatFullDate(date: Date): string {
+export function formatFullDate(date: Date, timeZone?: string): string {
+  const tz = safeTimeZone(timeZone);
+  if (tz) {
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      }).format(date);
+    } catch {
+      // fallback
+    }
+  }
   const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const months = [
     'January',
@@ -49,16 +105,42 @@ export function formatFullDate(date: Date): string {
   return `${weekdays[date.getDay()]}, ${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 }
 
-export function formatShortDate(isoString: string): string {
+export function formatShortDate(isoString: string, timeZone?: string): string {
   const d = new Date(isoString);
   if (Number.isNaN(d.getTime())) return '';
+  const tz = safeTimeZone(timeZone);
+  if (tz) {
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }).format(d);
+    } catch {
+      // fallback
+    }
+  }
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }
 
-export function formatTime(isoString: string): string {
+export function formatTime(isoString: string, timeZone?: string): string {
   const d = new Date(isoString);
   if (Number.isNaN(d.getTime())) return '';
+  const tz = safeTimeZone(timeZone);
+  if (tz) {
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      }).format(d);
+    } catch {
+      // fallback
+    }
+  }
   const rawHour = d.getHours();
   const suffix = rawHour >= 12 ? 'PM' : 'AM';
   const hour12 = rawHour % 12 || 12;
@@ -162,20 +244,23 @@ export function getRangeForView(
 
 export function getOnThisDayItems(
   entries: readonly TimelineEntryItem[],
-  now: Date
+  now: Date,
+  timeZone?: string
 ): Array<{ entry: TimelineEntryItem; yearsAgo: number }> {
-  const targetYear = now.getFullYear();
-  const targetMonth = now.getMonth();
-  const targetDay = now.getDate();
+  const todayKey = getDateKey(now, timeZone);
+  const [targetYearStr, targetMonthStr, targetDayStr] = todayKey.split('-');
+  const targetYear = Number(targetYearStr);
+  const targetMonthDay = `${targetMonthStr}-${targetDayStr}`;
 
   return entries
     .filter((e) => !e.archivedAt && !e.isDraft && !e.hiddenFromOnThisDay)
     .map((entry) => {
-      const d = new Date(entry.startAt);
+      const entryKey = getDateKey(new Date(entry.startAt), timeZone);
+      const [entryYearStr, entryMonthStr, entryDayStr] = entryKey.split('-');
       return {
         entry,
-        yearsAgo: targetYear - d.getFullYear(),
-        sameMonthDay: d.getMonth() === targetMonth && d.getDate() === targetDay,
+        yearsAgo: targetYear - Number(entryYearStr),
+        sameMonthDay: `${entryMonthStr}-${entryDayStr}` === targetMonthDay,
       };
     })
     .filter((item) => item.sameMonthDay && item.yearsAgo >= 1)
@@ -185,13 +270,14 @@ export function getOnThisDayItems(
 
 export function getUnfinishedActivities(
   entries: readonly TimelineEntryItem[],
-  todayKey: string
+  todayKey: string,
+  timeZone?: string
 ): TimelineEntryItem[] {
   return entries
     .filter((entry) => {
       if (entry.archivedAt || entry.isDraft || entry.type !== 'activity') return false;
       if (entry.status !== 'planned' && entry.status !== 'in_progress') return false;
-      return getDateKey(new Date(entry.startAt)) < todayKey;
+      return getDateKey(new Date(entry.startAt), timeZone) < todayKey;
     })
     .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime());
 }
@@ -345,16 +431,17 @@ export function matchesVaultDateRange(
   preset: VaultDatePreset,
   customStartKey: string | null,
   customEndKey: string | null,
-  now = new Date()
+  now = new Date(),
+  timeZone?: string
 ): boolean {
   if (preset === 'all') return true;
-  const entryKey = getDateKey(new Date(entryIso));
+  const entryKey = getDateKey(new Date(entryIso), timeZone);
+  const nowKey = getDateKey(now, timeZone);
   if (preset === 'month') {
-    const prefix = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-`;
-    return entryKey.startsWith(prefix);
+    return entryKey.slice(0, 7) === nowKey.slice(0, 7);
   }
   if (preset === 'year') {
-    return entryKey.startsWith(`${now.getFullYear()}-`);
+    return entryKey.slice(0, 4) === nowKey.slice(0, 4);
   }
   if (customStartKey && entryKey < customStartKey) return false;
   if (customEndKey && entryKey > customEndKey) return false;
