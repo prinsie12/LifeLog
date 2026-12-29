@@ -26,8 +26,11 @@ export const metadata: Metadata = {
   applicationName: 'LIFELOG',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/icons/lifelog-icon.svg',
-    apple: '/icons/lifelog-icon.svg',
+    icon: [
+      { url: '/icons/favicon.png', sizes: '64x64', type: 'image/png' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: '/icons/apple-touch-icon.png',
   },
 };
 

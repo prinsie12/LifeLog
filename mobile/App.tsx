@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -36,6 +37,9 @@ import { PulseScreen } from './src/screens/PulseScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TimelineScreen } from './src/screens/TimelineScreen';
 import { VaultScreen } from './src/screens/VaultScreen';
+
+const LIFELOG_MARK_LIGHT = require('./assets/lifelog-mark.png');
+const LIFELOG_MARK_DARK = require('./assets/lifelog-mark-dark.png');
 
 interface DockItem {
   key: MainTabKey;
@@ -158,14 +162,12 @@ function LifelogShell() {
           >
             <View style={styles.topHeaderInner}>
               <Pressable onPress={() => setActiveTab('home')} style={styles.brandGroup}>
-                <View style={[styles.brandMark, { backgroundColor: palette.accent }]}>
-                  <View
-                    style={[styles.brandRailDot, { backgroundColor: palette.accentForeground }]}
-                  />
-                  <View
-                    style={[styles.brandRailLine, { backgroundColor: palette.accentForeground }]}
-                  />
-                </View>
+                <Image
+                  source={palette.mode === 'dark' ? LIFELOG_MARK_DARK : LIFELOG_MARK_LIGHT}
+                  accessibilityLabel="LIFELOG"
+                  resizeMode="contain"
+                  style={styles.brandLogoImg}
+                />
                 <View>
                   <Text style={[styles.brandTitle, { color: palette.ink }]}>LIFELOG</Text>
                   <Text style={[styles.brandTagline, { color: palette.inkMuted }]}>
@@ -425,19 +427,9 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  brandMark: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  brandRailDot: { width: 4, height: 4, borderRadius: 2 },
-  brandRailLine: {
-    width: 2,
-    height: 10,
-    borderRadius: 1,
+  brandLogoImg: {
+    width: 32,
+    height: 32,
   },
   brandTitle: { fontSize: 13.5, fontWeight: '800', letterSpacing: 1.2 },
   brandTagline: { fontFamily: MONO_FONT, fontSize: 9, fontWeight: '600', letterSpacing: 1 },

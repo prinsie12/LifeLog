@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
+import { LifeLogFullLogo } from '@/components/brand/lifelog-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { Button } from '@/components/ui/button';
 import {
@@ -154,12 +155,7 @@ export function WelcomeIntroductionFlow({
               />
 
               <div className="relative z-10 mx-auto flex max-w-md flex-col items-center text-center space-y-7">
-                <div className="flex flex-col items-center space-y-3">
-                  <LifeLogClockEmblem className="size-16" />
-                  <p className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-ink-muted">
-                    LIFELOG
-                  </p>
-                </div>
+                <LifeLogFullLogo className="w-40 sm:w-48" alt="LIFELOG" />
 
                 <div className="space-y-2.5">
                   <h1

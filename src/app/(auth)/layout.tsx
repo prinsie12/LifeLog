@@ -1,26 +1,6 @@
 import Link from 'next/link';
+import { LifeLogMark } from '@/components/brand/lifelog-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
-
-function LifeLogMark() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      className="size-5 shrink-0 text-ink"
-      aria-hidden="true"
-      fill="currentColor"
-    >
-      <rect x="2" y="2" width="4" height="4" rx="0.5" />
-      <rect x="8" y="2" width="4" height="4" rx="0.5" opacity="0.35" />
-      <rect x="14" y="2" width="4" height="4" rx="0.5" />
-      <rect x="2" y="8" width="4" height="4" rx="0.5" opacity="0.35" />
-      <rect x="8" y="8" width="4" height="4" rx="0.5" />
-      <rect x="14" y="8" width="4" height="4" rx="0.5" opacity="0.35" />
-      <rect x="2" y="14" width="4" height="4" rx="0.5" />
-      <rect x="8" y="14" width="4" height="4" rx="0.5" />
-      <rect x="14" y="14" width="4" height="4" rx="0.5" opacity="0.2" />
-    </svg>
-  );
-}
 
 export default function AuthLayout({
   children,
@@ -51,8 +31,8 @@ export default function AuthLayout({
             href="/"
             className="inline-flex items-center gap-2 focus-visible:rounded-md"
           >
-            <LifeLogMark />
-            <span className="text-base font-bold tracking-tight text-ink">lifelog</span>
+            <LifeLogMark className="size-6" />
+            <span className="text-base font-bold tracking-tight text-ink">LIFELOG</span>
           </Link>
         </div>
 
@@ -94,8 +74,8 @@ export default function AuthLayout({
             href="/"
             className="inline-flex items-center gap-2 lg:hidden focus-visible:rounded-md"
           >
-            <LifeLogMark />
-            <span className="text-sm font-bold tracking-tight text-ink">lifelog</span>
+            <LifeLogMark className="size-6" />
+            <span className="text-sm font-bold tracking-tight text-ink">LIFELOG</span>
           </Link>
           <ThemeToggle />
         </header>

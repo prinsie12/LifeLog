@@ -56,8 +56,8 @@ self.addEventListener('push', (event) => {
       body: payload.body,
       tag: payload.tag,
       renotify: false,
-      icon: '/icons/lifelog-icon.svg',
-      badge: '/icons/lifelog-icon.svg',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/favicon.png',
       data: { url: payload.url },
     })
   );

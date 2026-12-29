@@ -1,25 +1,13 @@
 import * as React from 'react';
 import { Bell, Check, Globe, Moon, Smartphone, UserRound } from 'lucide-react';
+import { LifeLogMark } from '@/components/brand/lifelog-logo';
 import { cn } from '@/lib/utilities/cn';
 
 /**
- * LIFELOG Monochrome Clock-L Emblem (reconciled from onboarding prototype
- * to LIFELOG's strict monochrome inversion design system).
+ * Official LIFELOG emblem (theme-aware light & dark mark).
  */
 export function LifeLogClockEmblem({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 64 64"
-      className={cn('size-14 text-ink', className)}
-      aria-hidden="true"
-      fill="none"
-    >
-      <circle cx="32" cy="32" r="28" fill="currentColor" />
-      <rect x="30" y="16" width="5" height="19" rx="2.5" fill="var(--bg-canvas)" />
-      <rect x="30" y="30" width="16" height="5" rx="2.5" fill="var(--bg-canvas)" />
-      <circle cx="46" cy="18" r="3" fill="var(--bg-canvas)" opacity="0.5" />
-    </svg>
-  );
+  return <LifeLogMark className={cn('size-14', className)} />;
 }
 
 /** Screen 02: Personal Timeline architectural monochrome illustration */
