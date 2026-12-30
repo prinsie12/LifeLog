@@ -327,7 +327,6 @@ function LifelogShell() {
               styles.menuSheet,
               {
                 backgroundColor: palette.canvas,
-                borderColor: palette.line,
                 paddingBottom: Math.max(24, insets.bottom + 14),
               },
             ]}
@@ -343,8 +342,13 @@ function LifelogShell() {
                   {state.profile.timezone}
                 </Text>
               </View>
-              <Pressable onPress={() => setMenuOpen(false)} hitSlop={10}>
-                <Ionicons name="close" size={22} color={palette.inkSecondary} />
+              <Pressable
+                onPress={() => setMenuOpen(false)}
+                hitSlop={10}
+                accessibilityLabel="Close menu"
+                style={[styles.sheetCloseBtn, { backgroundColor: palette.surface }]}
+              >
+                <Ionicons name="close" size={18} color={palette.ink} />
               </Pressable>
             </View>
 
@@ -382,37 +386,61 @@ function LifelogShell() {
                     style={[
                       styles.menuRow,
                       {
-                        borderColor: selected ? palette.accent : palette.line,
-                        backgroundColor: selected ? palette.surfaceMuted : palette.surface,
+                        backgroundColor: selected ? palette.accent : palette.surface,
                       },
                     ]}
                   >
                     <View
                       style={[
                         styles.menuIconWrap,
-                        { backgroundColor: palette.surfaceElevated, borderColor: palette.line },
+                        {
+                          backgroundColor: selected
+                            ? 'rgba(255,255,255,0.16)'
+                            : palette.surfaceMuted,
+                        },
                       ]}
                     >
-                      <Ionicons name={item.icon} size={19} color={palette.ink} />
+                      <Ionicons
+                        name={item.icon}
+                        size={19}
+                        color={selected ? palette.accentForeground : palette.ink}
+                      />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.menuRowTitle, { color: palette.ink }]}>
+                      <Text
+                        style={[
+                          styles.menuRowTitle,
+                          { color: selected ? palette.accentForeground : palette.ink },
+                        ]}
+                      >
                         {item.title}
                       </Text>
-                      <Text style={[styles.menuRowSub, { color: palette.inkMuted }]}>
+                      <Text
+                        style={[
+                          styles.menuRowSub,
+                          {
+                            color: selected ? palette.accentForeground : palette.inkMuted,
+                            opacity: selected ? 0.78 : 1,
+                          },
+                        ]}
+                      >
                         {item.subtitle}
                       </Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={16} color={palette.inkMuted} />
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={selected ? palette.accentForeground : palette.inkMuted}
+                    />
                   </Pressable>
                 );
               })}
             </View>
 
-            {/* Clean Appearance Toggle inside Menu */}
+            {/* Clean Borderless Appearance Toggle inside Menu */}
             <View style={styles.menuThemeSection}>
               <Text style={[styles.menuThemeLabel, { color: palette.inkMuted }]}>APPEARANCE</Text>
-              <View style={[styles.menuThemeSegment, { backgroundColor: palette.surfaceMuted }]}>
+              <View style={[styles.menuThemeSegment, { backgroundColor: palette.surface }]}>
                 {(
                   [
                     { value: 'light', label: 'Light', icon: 'sunny-outline' },
@@ -427,19 +455,19 @@ function LifelogShell() {
                       onPress={() => updateSettings({ theme: mode.value })}
                       style={[
                         styles.menuThemeBtn,
-                        active && { backgroundColor: palette.surfaceElevated },
+                        active && { backgroundColor: palette.accent },
                       ]}
                     >
                       <Ionicons
                         name={mode.icon}
                         size={14}
-                        color={active ? palette.ink : palette.inkMuted}
+                        color={active ? palette.accentForeground : palette.inkMuted}
                       />
                       <Text
                         style={{
                           fontSize: 12.5,
-                          fontWeight: active ? '700' : '500',
-                          color: active ? palette.ink : palette.inkMuted,
+                          fontWeight: active ? '700' : '600',
+                          color: active ? palette.accentForeground : palette.inkSecondary,
                         }}
                       >
                         {mode.label}
@@ -456,54 +484,64 @@ function LifelogShell() {
       {/* Notification Center Modal */}
       <Modal visible={notifOpen} animationType="slide" presentationStyle="pageSheet">
         <View style={[styles.notifModal, { backgroundColor: palette.canvas }]}>
-          <View style={[styles.notifHeader, { borderBottomColor: palette.line }]}>
-            <Text style={{ fontSize: 17, fontWeight: '700', color: palette.ink }}>
+          <View style={styles.notifHeader}>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: palette.ink }}>
               Notifications
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               {unreadNotifs.length > 0 && (
-                <Pressable onPress={markAllNotificationsRead}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: palette.accent }}>
+                <Pressable
+                  onPress={markAllNotificationsRead}
+                  style={[styles.markReadPill, { backgroundColor: palette.surface }]}
+                >
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: palette.ink }}>
                     Mark all read
                   </Text>
                 </Pressable>
               )}
-              <Pressable onPress={() => setNotifOpen(false)}>
-                <Ionicons name="close" size={22} color={palette.inkSecondary} />
+              <Pressable
+                onPress={() => setNotifOpen(false)}
+                accessibilityLabel="Close notifications"
+                style={[styles.sheetCloseBtn, { backgroundColor: palette.surface }]}
+              >
+                <Ionicons name="close" size={18} color={palette.ink} />
               </Pressable>
             </View>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 18, gap: 10 }}>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 10 }}>
             {state.notifications.length === 0 ? (
-              <Text
-                style={{
-                  fontSize: 13,
-                  color: palette.inkMuted,
-                  textAlign: 'center',
-                  marginTop: 32,
-                }}
-              >
-                All caught up. Reminder alerts appear here.
-              </Text>
+              <View style={[styles.notifCard, { backgroundColor: palette.surface, alignItems: 'center', paddingVertical: 28 }]}>
+                <Text style={{ fontSize: 13.5, color: palette.inkMuted, textAlign: 'center' }}>
+                  All caught up. Reminder alerts appear here.
+                </Text>
+              </View>
             ) : (
               state.notifications.map((n) => (
                 <Pressable
                   key={n.id}
                   onPress={() => markNotificationRead(n.id)}
-                  style={[
-                    styles.notifCard,
-                    {
-                      backgroundColor: n.readAt ? palette.surface : palette.accentSoft,
-                      borderColor: palette.line,
-                    },
-                  ]}
+                  style={[styles.notifCard, { backgroundColor: palette.surface }]}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: palette.ink }}>
-                    {n.title}
-                  </Text>
-                  <Text style={{ fontSize: 12, color: palette.inkSecondary }}>{n.body}</Text>
-                  <Text style={{ fontSize: 10, color: palette.inkMuted }}>
-                    {formatTime(n.createdAt)}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {!n.readAt && (
+                      <View
+                        style={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: 3.5,
+                          backgroundColor: palette.accent,
+                        }}
+                      />
+                    )}
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: palette.ink, flex: 1 }}>
+                      {n.title}
+                    </Text>
+                    <Text style={{ fontSize: 10.5, color: palette.inkMuted }}>
+                      {formatTime(n.createdAt)}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 12.5, lineHeight: 18, color: palette.inkSecondary }}>
+                    {n.body}
                   </Text>
                 </Pressable>
               ))
@@ -630,10 +668,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   menuSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    paddingHorizontal: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 0,
+    paddingHorizontal: 18,
     paddingTop: 10,
     gap: 16,
   },
@@ -648,47 +686,61 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 2,
   },
-  menuUserName: { fontSize: 17, fontWeight: '700' },
+  sheetCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuUserName: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   menuUserMeta: { fontFamily: MONO_FONT, fontSize: 11, marginTop: 2 },
   menuList: { gap: 10 },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
+    borderWidth: 0,
+    borderRadius: 16,
+    padding: 13,
   },
   menuIconWrap: {
     width: 38,
     height: 38,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 11,
+    borderWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   menuRowTitle: { fontSize: 15, fontWeight: '700' },
   menuRowSub: { fontSize: 12, marginTop: 1 },
   menuThemeSection: { gap: 8, paddingTop: 2 },
-  menuThemeLabel: { fontFamily: MONO_FONT, fontSize: 10.5, fontWeight: '700', letterSpacing: 1 },
-  menuThemeSegment: { flexDirection: 'row', borderRadius: 12, padding: 3, gap: 3 },
+  menuThemeLabel: { fontFamily: MONO_FONT, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  menuThemeSegment: { flexDirection: 'row', borderRadius: 14, padding: 4, gap: 4 },
   menuThemeBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
-    borderRadius: 9,
+    paddingVertical: 10,
+    borderRadius: 10,
   },
   notifModal: { flex: 1 },
   notifHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 18,
-    borderBottomWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 12,
   },
-  notifCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 4 },
+  markReadPill: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  notifCard: { borderWidth: 0, borderRadius: 16, padding: 15, gap: 5 },
 });
