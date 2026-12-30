@@ -30,7 +30,7 @@ export function WebsiteHeader({
   const appLabel = sessionState === 'needsOnboarding' ? 'Continue Setup' : 'Open LIFELOG';
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-line bg-canvas/95 backdrop-blur-xs">
+    <header className="sticky top-0 z-40 w-full border-b border-line bg-canvas/85 backdrop-blur-md">
       <div className="flex h-16 w-full items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
         <Link
           href="/"

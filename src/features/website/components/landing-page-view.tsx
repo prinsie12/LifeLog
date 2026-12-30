@@ -20,6 +20,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { HeroInteractivePreview } from '@/features/website/components/hero-interactive-preview';
+import { SunriseGrainBackdrop } from '@/features/website/components/sunrise-grain-backdrop';
 import { WebsiteFaq } from '@/features/website/components/website-faq';
 import { WebsiteFooter } from '@/features/website/components/website-footer';
 import {
@@ -203,72 +204,76 @@ export function LandingPageView({
           </div>
         )}
 
-        {/* 1. HERO + INTERACTIVE PRODUCT STAGE */}
-        <section className="w-full border-b border-line px-5 py-14 sm:px-8 sm:py-20 lg:px-12 lg:py-24">
-          <div className="grid gap-10 lg:grid-cols-[1fr_auto] lg:items-end">
-            <div className="space-y-5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-                Personal Intelligence Platform · Web PWA &amp; Mobile
-              </p>
-              <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-ink sm:text-5xl lg:text-6xl">
-                Your Life, Remembered.
-              </h1>
-              <p className="max-w-2xl text-base leading-relaxed text-ink-secondary sm:text-lg">
-                LIFELOG unites your chronological memories, daily activities, durable cloud
-                reminders, and optional grounded AI into one continuously evolving private timeline—
-                connecting your past, present, and future.
-              </p>
-            </div>
+        {/* 1. HERO + INTERACTIVE PRODUCT STAGE (with LIFELOG Blue & Cream grainy sunrise aura) */}
+        <section className="relative w-full overflow-hidden border-b border-line px-5 py-14 sm:px-8 sm:py-20 lg:px-12 lg:py-24">
+          <SunriseGrainBackdrop variant="hero" />
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href={primaryHref}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
-              >
-                <span>{primaryLabel}</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-
-              {sessionState === 'signedOut' && (
-                <Link
-                  href="/login"
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-line-strong bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
-                >
-                  Sign In
-                </Link>
-              )}
-
-              {localPreviewAvailable && sessionState === 'signedOut' && (
-                <Link
-                  href="/home"
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-line bg-surface px-4 font-mono text-xs font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink"
-                >
-                  Local Preview
-                </Link>
-              )}
-            </div>
-          </div>
-
-          {/* Honest Architecture Summary Strip */}
-          <div className="mt-10 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { label: 'Core Principle', value: 'Useful 100% without AI' },
-              { label: 'Reminder Engine', value: 'Durable pg_cron + Web Push' },
-              { label: 'Media Isolation', value: 'Private Bucket + Signed URLs' },
-              { label: 'Platforms', value: 'Next.js Web PWA + Expo Mobile' },
-            ].map((spec) => (
-              <div key={spec.label} className="bg-surface px-4 py-3.5 space-y-0.5">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
-                  {spec.label}
+          <div className="relative z-10">
+            <div className="grid gap-10 lg:grid-cols-[1fr_auto] lg:items-end">
+              <div className="space-y-5">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-secondary">
+                  Personal Intelligence Platform · Web PWA &amp; Mobile
                 </p>
-                <p className="text-sm font-semibold text-ink">{spec.value}</p>
+                <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-ink sm:text-5xl lg:text-6xl">
+                  Your Life, Remembered.
+                </h1>
+                <p className="max-w-2xl text-base leading-relaxed text-ink-secondary sm:text-lg">
+                  LIFELOG unites your chronological memories, daily activities, durable cloud
+                  reminders, and optional grounded AI into one continuously evolving private
+                  timeline—connecting your past, present, and future.
+                </p>
               </div>
-            ))}
-          </div>
 
-          {/* Interactive 4-Tab Product Stage */}
-          <div className="mt-10">
-            <HeroInteractivePreview />
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href={primaryHref}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
+                >
+                  <span>{primaryLabel}</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+
+                {sessionState === 'signedOut' && (
+                  <Link
+                    href="/login"
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line-strong bg-canvas/90 backdrop-blur-xs px-5 text-sm font-medium text-ink transition-colors hover:bg-canvas"
+                  >
+                    Sign In
+                  </Link>
+                )}
+
+                {localPreviewAvailable && sessionState === 'signedOut' && (
+                  <Link
+                    href="/home"
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line bg-canvas/85 backdrop-blur-xs px-4 font-mono text-xs font-medium text-ink-secondary hover:bg-canvas hover:text-ink"
+                  >
+                    Local Preview
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* Honest Architecture Summary Strip */}
+            <div className="mt-10 grid gap-px overflow-hidden rounded-xl border border-line bg-line/80 backdrop-blur-xs sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { label: 'Core Principle', value: 'Useful 100% without AI' },
+                { label: 'Reminder Engine', value: 'Durable pg_cron + Web Push' },
+                { label: 'Media Isolation', value: 'Private Bucket + Signed URLs' },
+                { label: 'Platforms', value: 'Next.js Web PWA + Expo Mobile' },
+              ].map((spec) => (
+                <div key={spec.label} className="bg-canvas/85 px-4 py-3.5 space-y-0.5">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+                    {spec.label}
+                  </p>
+                  <p className="text-sm font-semibold text-ink">{spec.value}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Interactive 4-Tab Product Stage */}
+            <div className="mt-10">
+              <HeroInteractivePreview />
+            </div>
           </div>
         </section>
 
@@ -614,38 +619,42 @@ export function LandingPageView({
           </div>
         </section>
 
-        {/* 8. CLOSING CTA */}
+        {/* 8. CLOSING CTA (with matching LIFELOG Blue & Cream grainy sunrise aura) */}
         <section className="w-full px-5 py-16 sm:px-8 lg:px-12 lg:py-20">
-          <div className="flex flex-col gap-6 rounded-2xl border border-line-strong bg-surface p-8 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-2">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-                Start Today
-              </p>
-              <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-                Never rely on memory alone for what matters most.
-              </h2>
-              <p className="max-w-xl text-sm text-ink-secondary">
-                Set up your private timeline, configure your timezone and Quiet Hours, and capture
-                your first memory in under two minutes.
-              </p>
-            </div>
+          <div className="relative overflow-hidden rounded-2xl border border-line-strong px-8 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24">
+            <SunriseGrainBackdrop variant="cta" />
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Link
-                href={primaryHref}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
-              >
-                <span>{primaryLabel}</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-              {sessionState === 'signedOut' && (
+            <div className="relative z-10 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
+              <div className="space-y-3">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-secondary">
+                  Start Today
+                </p>
+                <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+                  Never rely on memory alone for what matters most.
+                </h2>
+                <p className="max-w-xl text-sm leading-relaxed text-ink-secondary sm:text-base">
+                  Set up your private timeline, configure your timezone and Quiet Hours, and capture
+                  your first memory in under two minutes.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
                 <Link
-                  href="/login"
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-line-strong bg-canvas px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
+                  href={primaryHref}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
                 >
-                  Sign In
+                  <span>{primaryLabel}</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
-              )}
+                {sessionState === 'signedOut' && (
+                  <Link
+                    href="/login"
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line-strong bg-canvas/90 backdrop-blur-xs px-5 text-sm font-medium text-ink transition-colors hover:bg-canvas"
+                  >
+                    Sign In
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         </section>
