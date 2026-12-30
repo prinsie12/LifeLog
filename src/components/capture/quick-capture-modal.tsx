@@ -8,6 +8,7 @@ import {
   Calendar,
   CheckSquare,
   Flag,
+  Folder,
   ImagePlus,
   Mic,
   Square,
@@ -19,8 +20,6 @@ import {
 import { useWorkspace } from '@/components/providers/workspace-provider';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { validateAttachmentFile } from '@/features/timeline/schemas';
 import { isoToLocalDateTimeInput, localDateTimeInputToIso } from '@/lib/dates/timeline-dates';
 import { cn } from '@/lib/utilities/cn';
@@ -38,6 +37,15 @@ const ENTRY_TYPE_CHOICES: Array<{
   { type: 'milestone', label: 'Milestone', Icon: Flag },
   { type: 'reflection', label: 'Reflection', Icon: BookOpen },
 ];
+
+const TITLE_PLACEHOLDERS: Record<TimelineEntryType, string> = {
+  memory: 'What do you want to remember?',
+  activity: 'What are you planning to do?',
+  event: "What's the occasion?",
+  goal: 'What are you working toward?',
+  milestone: 'What milestone did you reach?',
+  reflection: "What's on your mind?",
+};
 
 type PendingAttachment = Omit<EntryAttachmentItem, 'entryId'>;
 
@@ -68,6 +76,7 @@ function QuickCaptureModalContent({
   const [startLocal, setStartLocal] = React.useState(() =>
     isoToLocalDateTimeInput(initialDateIso)
   );
+  const [showOrganize, setShowOrganize] = React.useState(false);
   const [tagInput, setTagInput] = React.useState('');
   const [tags, setTags] = React.useState<string[]>([]);
   const [collection, setCollection] = React.useState('');
@@ -227,6 +236,8 @@ function QuickCaptureModalContent({
     setTagInput('');
   };
 
+  const hasContent = Boolean(title.trim() || content.trim() || attachments.length > 0);
+
   const handleSave = async (asDraft: boolean) => {
     setErrorMessage(null);
 
@@ -281,15 +292,29 @@ function QuickCaptureModalContent({
         }
       }}
     >
-      <div className="w-full max-w-xl rounded-t-xl sm:rounded-xl border border-line-strong bg-surface-elevated overflow-hidden max-h-[92dvh] flex flex-col">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <div className="flex items-center gap-2">
-            <h2 id="quick-capture-title" className="text-sm font-semibold text-ink">
-              Quick Capture
-            </h2>
-            <span className="hidden sm:inline-block rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-              Ctrl K
-            </span>
+      <div className="w-full max-w-xl rounded-t-2xl sm:rounded-2xl border border-line bg-surface overflow-hidden max-h-[92dvh] flex flex-col">
+        {/* Calm Header */}
+        <div className="flex items-center justify-between px-6 pt-5 pb-3">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/lifelog-mascot.png"
+              alt=""
+              aria-hidden="true"
+              className="h-9 w-auto object-contain select-none"
+              draggable={false}
+            />
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+                NEW {entryType.toUpperCase()} · CTRL K
+              </p>
+              <h2
+                id="quick-capture-title"
+                className="text-base font-semibold tracking-tight text-ink"
+              >
+                Quick Capture
+              </h2>
+            </div>
           </div>
           <button
             type="button"
@@ -297,15 +322,16 @@ function QuickCaptureModalContent({
               if (!isRecording) onClose();
             }}
             aria-label="Close Quick Capture"
-            className="rounded-md p-1 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
+            className="inline-flex size-8 items-center justify-center rounded-full bg-surface-muted text-ink-secondary hover:text-ink cursor-pointer"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-6 pb-6 pt-2 space-y-3.5">
           {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
+          {/* Borderless Pill Type Selector */}
           <div role="radiogroup" aria-label="Entry type" className="flex flex-wrap gap-1.5">
             {ENTRY_TYPE_CHOICES.map(({ type, label, Icon }) => {
               const active = entryType === type;
@@ -317,10 +343,10 @@ function QuickCaptureModalContent({
                   aria-checked={active}
                   onClick={() => setEntryType(type)}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
                     active
-                      ? 'border-accent bg-accent-soft text-accent-soft-foreground'
-                      : 'border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink'
+                      ? 'bg-accent text-accent-foreground'
+                      : 'bg-canvas text-ink-secondary hover:text-ink'
                   )}
                 >
                   <Icon className="size-3.5" aria-hidden="true" />
@@ -330,114 +356,52 @@ function QuickCaptureModalContent({
             })}
           </div>
 
-          <div className="space-y-3">
-            <Input
+          {/* Unified Notebook Writing Card */}
+          <div className="rounded-2xl bg-canvas p-5 space-y-3">
+            <input
               aria-label="Entry title"
-              placeholder={
-                entryType === 'memory'
-                  ? 'What happened? (short title or headline)'
-                  : entryType === 'activity'
-                    ? 'What do you plan to do?'
-                    : entryType === 'event'
-                      ? 'Event title'
-                      : `Title for this ${entryType}`
-              }
+              placeholder={TITLE_PLACEHOLDERS[entryType]}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setErrorMessage(null);
+              }}
               autoFocus
+              className="w-full bg-transparent text-lg font-semibold tracking-tight text-ink placeholder:text-ink-muted focus:outline-none"
             />
 
             <textarea
               aria-label="Details or note"
               rows={3}
-              placeholder="Write a note, context, or memory details... (optional)"
+              placeholder="Write freely — context, details, or thoughts worth keeping..."
               value={content}
-              onChange={(e) => setContent(e.target.value)}
-              className="w-full rounded-md border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted hover:border-line-strong resize-y"
+              onChange={(e) => {
+                setContent(e.target.value);
+                setErrorMessage(null);
+              }}
+              className="w-full resize-none bg-transparent text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:outline-none"
             />
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              multiple
-              onChange={handlePhotoUpload}
-              className="hidden"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <ImagePlus className="size-3.5" aria-hidden="true" />
-              Add photo
-            </Button>
-
-            {!isRecording ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleStartVoiceRecording}
-              >
-                <Mic className="size-3.5" aria-hidden="true" />
-                Record voice
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={handleStopVoiceRecording}
-              >
-                <Square className="size-3.5" aria-hidden="true" />
-                Stop recording ({String(Math.floor(recordingSeconds / 60)).padStart(2, '0')}:
-                {String(recordingSeconds % 60).padStart(2, '0')})
-              </Button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setAddReminder((v) => !v)}
-              className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer',
-                addReminder
-                  ? 'border-accent bg-accent-soft text-accent-soft-foreground'
-                  : 'border-line bg-canvas text-ink-secondary hover:bg-surface'
-              )}
-            >
-              <Bell className="size-3.5" aria-hidden="true" />
-              {addReminder ? 'Reminder attached' : 'Add reminder'}
-            </button>
-          </div>
-
-          {attachments.length > 0 && (
-            <div className="space-y-2 rounded-lg border border-line bg-surface p-3">
-              <p className="text-xs font-medium text-ink-secondary">
-                Attachments ({attachments.length}) · Original files preserved
-              </p>
-              <div className="space-y-2">
+            {attachments.length > 0 && (
+              <div className="space-y-2 pt-1">
                 {attachments.map((att) => (
                   <div
                     key={att.id}
-                    className="flex items-center gap-3 rounded-md border border-line bg-canvas p-2"
+                    className="flex items-center gap-3 rounded-xl bg-surface-muted p-2"
                   >
                     {att.kind === 'image' ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={att.previewUrl}
                         alt={att.fileName}
-                        className="h-12 w-12 rounded object-cover border border-line shrink-0"
+                        className="h-12 w-12 rounded-lg object-cover shrink-0"
                       />
                     ) : (
                       <audio controls src={att.previewUrl} className="h-8 max-w-[220px]" />
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium text-ink">{att.fileName}</p>
-                      <p className="font-mono text-[11px] text-ink-muted">
+                      <p className="truncate text-xs font-semibold text-ink">{att.fileName}</p>
+                      <p className="font-mono text-[10.5px] text-ink-muted">
                         {(att.sizeBytes / 1024).toFixed(1)} KB
                       </p>
                     </div>
@@ -447,134 +411,240 @@ function QuickCaptureModalContent({
                         setAttachments((prev) => prev.filter((item) => item.id !== att.id))
                       }
                       aria-label={`Remove ${att.fileName}`}
-                      className="rounded p-1 text-ink-muted hover:text-status-danger cursor-pointer"
+                      className="rounded-full p-1.5 text-ink-muted hover:text-ink cursor-pointer"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="qc-start" className="text-xs text-ink-secondary">
-                Date & time
-              </Label>
-              <Input
-                id="qc-start"
-                type="datetime-local"
-                value={startLocal}
-                onChange={(e) => setStartLocal(e.target.value)}
+            {/* Inline Pill Toolbar */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple
+                onChange={handlePhotoUpload}
+                className="hidden"
               />
-            </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink hover:bg-line/50 transition-colors cursor-pointer"
+              >
+                <ImagePlus className="size-3.5" aria-hidden="true" />
+                <span>Photo</span>
+              </button>
 
-            <div className="space-y-1">
-              <Label htmlFor="qc-collection" className="text-xs text-ink-secondary">
-                Collection (optional)
-              </Label>
-              <Input
-                id="qc-collection"
-                placeholder="e.g. Travel, Chapters, Health"
-                value={collection}
-                onChange={(e) => setCollection(e.target.value)}
-              />
+              {!isRecording ? (
+                <button
+                  type="button"
+                  onClick={handleStartVoiceRecording}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink hover:bg-line/50 transition-colors cursor-pointer"
+                >
+                  <Mic className="size-3.5" aria-hidden="true" />
+                  <span>Voice</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleStopVoiceRecording}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground cursor-pointer"
+                >
+                  <Square className="size-3" aria-hidden="true" />
+                  <span>
+                    Stop ({String(Math.floor(recordingSeconds / 60)).padStart(2, '0')}:
+                    {String(recordingSeconds % 60).padStart(2, '0')})
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setAddReminder((v) => !v)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                  addReminder
+                    ? 'bg-accent text-accent-foreground'
+                    : 'bg-surface-muted text-ink-secondary hover:text-ink'
+                )}
+              >
+                <Bell className="size-3.5" aria-hidden="true" />
+                <span>{addReminder ? 'Reminder on' : 'Remind'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowOrganize((v) => !v)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                  showOrganize || tags.length > 0 || collection.trim()
+                    ? 'bg-accent text-accent-foreground'
+                    : 'bg-surface-muted text-ink-secondary hover:text-ink'
+                )}
+              >
+                <Tag className="size-3.5" aria-hidden="true" />
+                <span>{tags.length > 0 ? `#${tags.length} tags` : 'Organize'}</span>
+              </button>
             </div>
           </div>
 
-          {addReminder && (
-            <div className="space-y-1 rounded-md border border-status-info-border bg-accent-soft/35 p-3">
-              <Label htmlFor="qc-reminder-at" className="text-xs">
-                Remind me at
-              </Label>
-              <Input
-                id="qc-reminder-at"
-                type="datetime-local"
-                value={reminderLocal}
-                onChange={(e) => setReminderLocal(e.target.value)}
-              />
-            </div>
-          )}
+          {/* Clean Borderless Timing Card */}
+          <div className="rounded-2xl bg-canvas p-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="qc-start"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary"
+                >
+                  <Calendar className="size-3.5" aria-hidden="true" />
+                  <span>Date &amp; time</span>
+                </label>
+                <input
+                  id="qc-start"
+                  type="datetime-local"
+                  value={startLocal}
+                  onChange={(e) => setStartLocal(e.target.value)}
+                  className="w-full rounded-xl bg-surface-muted px-3 py-2 text-xs font-medium text-ink focus:outline-none"
+                />
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="qc-tags" className="text-xs text-ink-secondary">
-              Tags (optional)
-            </Label>
-            <div className="flex gap-2">
-              <Input
-                id="qc-tags"
-                placeholder="Add a tag and press Enter"
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddTag();
-                  }
-                }}
-              />
-              <Button type="button" variant="outline" size="md" onClick={handleAddTag}>
-                <Tag className="size-3.5" aria-hidden="true" />
-                Add
-              </Button>
-            </div>
-            {tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs text-ink-secondary"
+              {addReminder && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="qc-reminder-at"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink"
                   >
-                    #{tag}
+                    <Bell className="size-3.5" aria-hidden="true" />
+                    <span>LIFE PULSE alert time</span>
+                  </label>
+                  <input
+                    id="qc-reminder-at"
+                    type="datetime-local"
+                    value={reminderLocal}
+                    onChange={(e) => setReminderLocal(e.target.value)}
+                    className="w-full rounded-xl bg-surface-muted px-3 py-2 text-xs font-medium text-ink focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Optional Collapsible Tags & Collection */}
+          {(showOrganize || tags.length > 0 || Boolean(collection.trim())) && (
+            <div className="rounded-2xl bg-canvas p-4 space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="qc-tags"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary"
+                  >
+                    <Tag className="size-3.5" aria-hidden="true" />
+                    <span>Tags</span>
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      id="qc-tags"
+                      placeholder="Add tag & press Enter"
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddTag();
+                        }
+                      }}
+                      className="w-full rounded-xl bg-surface-muted px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none"
+                    />
                     <button
                       type="button"
-                      onClick={() => setTags((prev) => prev.filter((t) => t !== tag))}
-                      aria-label={`Remove tag ${tag}`}
-                      className="text-ink-muted hover:text-ink cursor-pointer"
+                      onClick={handleAddTag}
+                      className="rounded-xl bg-surface-muted px-3 text-xs font-semibold text-ink hover:bg-line/50 cursor-pointer"
                     >
-                      <X className="size-3" aria-hidden="true" />
+                      Add
                     </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+                  </div>
+                </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-line bg-surface px-5 py-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isRecording || isSaving}
-            onClick={() => void handleSave(true)}
-          >
-            {isSaving ? 'Saving…' : 'Save as draft'}
-          </Button>
-          <div className="flex items-center gap-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="qc-collection"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary"
+                  >
+                    <Folder className="size-3.5" aria-hidden="true" />
+                    <span>Collection</span>
+                  </label>
+                  <input
+                    id="qc-collection"
+                    placeholder="e.g. Chapters, Travel"
+                    value={collection}
+                    onChange={(e) => setCollection(e.target.value)}
+                    className="w-full rounded-xl bg-surface-muted px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-0.5 text-xs text-ink-secondary"
+                    >
+                      #{tag}
+                      <button
+                        type="button"
+                        onClick={() => setTags((prev) => prev.filter((t) => t !== tag))}
+                        aria-label={`Remove tag ${tag}`}
+                        className="text-ink-muted hover:text-ink cursor-pointer"
+                      >
+                        <X className="size-3" aria-hidden="true" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Clean Footer */}
+          <div className="flex items-center justify-between gap-2 pt-2">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
-              disabled={isRecording || isSaving}
-              onClick={onClose}
+              disabled={!hasContent || isRecording || isSaving}
+              onClick={() => void handleSave(true)}
             >
-              Cancel
+              {isSaving ? 'Saving…' : 'Save draft'}
             </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={isRecording || isSaving}
-              onClick={() => void handleSave(false)}
-            >
-              {isSaving
-                ? attachments.length > 0
-                  ? 'Uploading & saving…'
-                  : 'Saving…'
-                : 'Save to timeline'}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isRecording || isSaving}
+                onClick={onClose}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={!hasContent || isRecording || isSaving}
+                onClick={() => void handleSave(false)}
+              >
+                {isSaving
+                  ? attachments.length > 0
+                    ? 'Uploading & saving…'
+                    : 'Saving…'
+                  : 'Save to timeline'}
+              </Button>
+            </div>
           </div>
         </div>
       </div>

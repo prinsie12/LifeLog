@@ -73,13 +73,22 @@ export function DateTimeField({
             style={[
               styles.btn,
               {
-                borderColor: iosPickerMode === 'date' ? palette.accent : palette.line,
-                backgroundColor: palette.surfaceElevated,
+                backgroundColor:
+                  iosPickerMode === 'date' ? palette.accent : palette.surfaceMuted,
               },
             ]}
           >
-            <Ionicons name="calendar-outline" size={15} color={palette.accent} />
-            <Text style={[styles.btnText, { color: palette.ink }]}>
+            <Ionicons
+              name="calendar-outline"
+              size={15}
+              color={iosPickerMode === 'date' ? palette.accentForeground : palette.ink}
+            />
+            <Text
+              style={[
+                styles.btnText,
+                { color: iosPickerMode === 'date' ? palette.accentForeground : palette.ink },
+              ]}
+            >
               {formatShortDate(value.toISOString())}
             </Text>
           </Pressable>
@@ -91,13 +100,22 @@ export function DateTimeField({
             style={[
               styles.btn,
               {
-                borderColor: iosPickerMode === 'time' ? palette.accent : palette.line,
-                backgroundColor: palette.surfaceElevated,
+                backgroundColor:
+                  iosPickerMode === 'time' ? palette.accent : palette.surfaceMuted,
               },
             ]}
           >
-            <Ionicons name="time-outline" size={15} color={palette.accent} />
-            <Text style={[styles.btnText, { color: palette.ink }]}>
+            <Ionicons
+              name="time-outline"
+              size={15}
+              color={iosPickerMode === 'time' ? palette.accentForeground : palette.ink}
+            />
+            <Text
+              style={[
+                styles.btnText,
+                { color: iosPickerMode === 'time' ? palette.accentForeground : palette.ink },
+              ]}
+            >
               {formatTime(value.toISOString())}
             </Text>
           </Pressable>
@@ -105,12 +123,7 @@ export function DateTimeField({
       </View>
 
       {Platform.OS === 'ios' && iosPickerMode && (
-        <View
-          style={[
-            styles.iosWrap,
-            { backgroundColor: palette.surface, borderColor: palette.line },
-          ]}
-        >
+        <View style={[styles.iosWrap, { backgroundColor: palette.surfaceMuted }]}>
           <DateTimePicker
             value={value}
             mode={iosPickerMode}
@@ -142,14 +155,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderWidth: 1,
-    borderRadius: 11,
+    borderWidth: 0,
+    borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   btnText: { fontSize: 13, fontWeight: '600' },
   iosWrap: {
-    borderWidth: 1,
+    borderWidth: 0,
     borderRadius: 14,
     padding: 8,
     gap: 6,
