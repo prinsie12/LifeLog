@@ -3,99 +3,45 @@ import { LifelogLogo } from '@/components/brand/lifelog-logo';
 
 export function WebsiteFooter() {
   return (
-    <footer className="w-full border-t border-line bg-surface">
-      <div className="grid w-full gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:px-12">
-        <div className="space-y-3">
+    <footer className="w-full border-t border-line bg-canvas px-6 py-10 sm:px-10 lg:px-16">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-2">
           <Link href="/" className="inline-flex items-center">
-            <LifelogLogo className="h-7" />
+            <LifelogLogo className="h-6" />
           </Link>
-          <p className="max-w-sm text-sm leading-relaxed text-ink-secondary">
-            Your Life, Remembered. A private personal timeline uniting chronological memories,
-            daily activities, durable LIFE PULSE reminders, and optional grounded AI.
-          </p>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-            Private by architecture · Web PWA &amp; Mobile
-          </p>
+          <p className="text-xs text-ink-muted">Your Life, Remembered.</p>
         </div>
 
-        <div className="space-y-3">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-            Product
-          </p>
-          <ul className="space-y-2 text-sm text-ink-secondary">
-            <li>
-              <Link href="/#features" className="hover:text-ink transition-colors">
-                Living Timeline
-              </Link>
-            </li>
-            <li>
-              <Link href="/#life-pulse" className="hover:text-ink transition-colors">
-                LIFE PULSE 2.0
-              </Link>
-            </li>
-            <li>
-              <Link href="/#platforms" className="hover:text-ink transition-colors">
-                Web PWA &amp; Mobile
-              </Link>
-            </li>
-            <li>
-              <Link href="/#faq" className="hover:text-ink transition-colors">
-                FAQ
-              </Link>
-            </li>
-          </ul>
-        </div>
+        <nav
+          aria-label="Footer navigation"
+          className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-ink-secondary"
+        >
+          <Link href="/#features" className="hover:text-ink transition-colors">
+            Modules
+          </Link>
+          <Link href="/#life-pulse" className="hover:text-ink transition-colors">
+            LIFE PULSE
+          </Link>
+          <Link href="/#platforms" className="hover:text-ink transition-colors">
+            Platforms
+          </Link>
+          <Link href="/privacy" className="hover:text-ink transition-colors">
+            Privacy
+          </Link>
+          <Link href="/terms" className="hover:text-ink transition-colors">
+            Terms
+          </Link>
+          <Link href="/login" className="hover:text-ink transition-colors">
+            Sign In
+          </Link>
+          <Link href="/signup" className="font-medium text-ink hover:underline">
+            Sign Up
+          </Link>
+        </nav>
 
-        <div className="space-y-3">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-            Account
-          </p>
-          <ul className="space-y-2 text-sm text-ink-secondary">
-            <li>
-              <Link href="/signup" className="hover:text-ink transition-colors">
-                Sign Up
-              </Link>
-            </li>
-            <li>
-              <Link href="/login" className="hover:text-ink transition-colors">
-                Sign In
-              </Link>
-            </li>
-            <li>
-              <Link href="/forgot-password" className="hover:text-ink transition-colors">
-                Reset Password
-              </Link>
-            </li>
-          </ul>
-        </div>
-
-        <div className="space-y-3">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-            Trust &amp; Legal
-          </p>
-          <ul className="space-y-2 text-sm text-ink-secondary">
-            <li>
-              <Link href="/privacy" className="hover:text-ink transition-colors">
-                Privacy Policy
-              </Link>
-            </li>
-            <li>
-              <Link href="/terms" className="hover:text-ink transition-colors">
-                Terms of Service
-              </Link>
-            </li>
-            <li>
-              <Link href="/#privacy" className="hover:text-ink transition-colors">
-                Security Architecture
-              </Link>
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4 text-xs text-ink-muted sm:px-8 lg:px-12">
-        <p>© {new Date().getFullYear()} LIFELOG. Your personal history belongs strictly to you.</p>
-        <p className="font-mono text-[11px]">PostgreSQL RLS · Private Storage · Zero Tracking Ads</p>
+        <p className="font-mono text-[11px] text-ink-muted">
+          © {new Date().getFullYear()} LIFELOG
+        </p>
       </div>
     </footer>
   );

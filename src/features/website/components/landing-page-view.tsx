@@ -15,7 +15,6 @@ import {
   Monitor,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Smartphone,
   Volume2,
 } from 'lucide-react';
@@ -33,130 +32,83 @@ const CORE_PILLARS = [
     index: '01',
     title: 'Living Timeline',
     Icon: Clock3,
-    summary:
-      'One unified chronological index across past, present, and future. Record memories, activities, events, goals, reflections, and milestones—and browse by Stream, Day, Week, Month, or Year.',
-    detail: 'Unfinished activities preserve their original scheduled date until you explicitly reschedule them.',
+    summary: 'Past, present, and future in one chronological stream.',
   },
   {
     index: '02',
     title: 'Quick Capture',
     Icon: Plus,
-    summary:
-      'Save a written thought, photograph, voice recording, or scheduled reminder from anywhere with Ctrl K or a single tap on mobile—no bloated forms required.',
-    detail: 'Voice clips are always preserved as original audio files; transcription remains optional.',
+    summary: 'Save notes, photos, voice clips, or reminders in seconds.',
   },
   {
     index: '03',
     title: 'LIFE PULSE 2.0',
     Icon: Bell,
-    summary:
-      'A dependable cloud reminder engine powered by PostgreSQL, pg_cron, and Web Push. Includes Voice-to-Reminder dictation, built-in & custom recorded alert sounds, and animated 11×11 pixel alerts.',
-    detail: 'Configurable repeat counts (1×–5× or Loop), max duration (5s–60s), and Quiet Hours deferral.',
+    summary: 'Durable cloud alerts with custom sounds and pixel pop-ups.',
   },
   {
     index: '04',
-    title: 'Memory Vault & On This Day',
+    title: 'Memory Vault',
     Icon: Archive,
-    summary:
-      'A private gallery and archive for your photos, audio clips, and written entries—filtered by date, tags, and collections—paired with exact calendar-date historical resurfacing.',
-    detail: 'Only real historical records from your timeline ever resurface on On This Day.',
+    summary: 'Private media gallery with On This Day resurfacing.',
   },
   {
     index: '05',
-    title: 'Grounded AI (Optional)',
+    title: 'Grounded AI',
     Icon: Cpu,
-    summary:
-      'Semantic memory retrieval, related-memory connections, and weekly/monthly summaries backed by server-side providers and pgvector—strictly cited to your actual entries.',
-    detail: 'Every AI-proposed reminder is approval-gated. Turn AI completely off anytime in Settings.',
+    summary: 'Optional, cited, approval-gated—works 100% without AI.',
   },
   {
     index: '06',
-    title: 'Reflections & Life Insights',
+    title: 'Reflections & Insights',
     Icon: BarChart3,
-    summary:
-      'Structured daily reflections linked directly into your timeline, alongside goal milestones and deterministic completion analytics grounded in real database records.',
-    detail: 'Zero fabricated metrics or synthetic scores—just clear personal progress over time.',
+    summary: 'Daily check-ins, goals, and real completion analytics.',
   },
 ] as const;
 
 const PULSE_GUARANTEES = [
   {
     Icon: RefreshCw,
-    title: 'Durable Cloud Execution',
-    description:
-      'Server-side pg_cron and atomic FOR UPDATE SKIP LOCKED claiming fire reminders even when every browser tab or mobile screen is closed.',
+    title: 'Cloud Scheduled',
+    description: 'Fires via PostgreSQL pg_cron even with tabs closed.',
   },
   {
     Icon: Mic,
-    title: 'Voice-to-Reminder Dictation',
-    description:
-      'Speak naturally to draft a reminder with parsed date, time, and recurrence—always reviewed and confirmed by you before saving.',
+    title: 'Voice Dictation',
+    description: 'Speak a reminder; review and confirm before saving.',
   },
   {
     Icon: Volume2,
-    title: 'Custom Sound, Repeat & Duration',
-    description:
-      'Choose offline built-in chimes or record your own 30-second sound clip, then set exact repeats (1× to Loop) and maximum ring duration.',
+    title: 'Custom Sounds & Repeat',
+    description: 'Built-in chimes or 30s recordings with repeat controls.',
   },
   {
     Icon: Clock3,
-    title: 'Timezone-Aware Quiet Hours',
-    description:
-      'Quiet hours defer delivery until your next permitted window in your exact IANA timezone without ever dropping or duplicating a reminder.',
+    title: 'Quiet Hours',
+    description: 'Defers cleanly in your timezone—never dropped.',
   },
 ] as const;
 
 const SECURITY_PILLARS = [
   {
     Icon: Database,
-    title: 'PostgreSQL Row Level Security',
-    description:
-      'Every user-owned table enforces strict RLS policies scoped to your authenticated server session—cross-account reads or mutations are blocked at the database layer.',
+    title: 'Row Level Security',
+    description: 'Every table strictly isolated to your session.',
   },
   {
     Icon: Lock,
-    title: 'Private Media & Signed URLs',
-    description:
-      'Personal photos, voice memos, and custom sounds live in a private Supabase Storage bucket accessed exclusively via short-lived signed URLs—never public links.',
+    title: 'Private Signed Media',
+    description: 'Short-lived signed URLs—never public links.',
   },
   {
     Icon: KeyRound,
-    title: 'Server-Only AI & Zero-Content Logs',
-    description:
-      'AI keys never reach web or mobile clients. Operational telemetry tracks token volume and latency without logging private prompts or personal memories.',
-  },
-  {
-    Icon: ShieldCheck,
-    title: 'Admin Privacy Firewall',
-    description:
-      'Internal operations tooling is restricted strictly to aggregate health and counts—personal timeline text, reflections, reminders, and media are never queried.',
+    title: 'Zero-Content AI Logs',
+    description: 'Server-only keys. Prompts and memories stay private.',
   },
   {
     Icon: Download,
-    title: 'Full Export & Permanent Deletion',
-    description:
-      'Export your complete personal archive as structured JSON or permanently delete your account, records, and storage files directly from Settings.',
-  },
-] as const;
-
-const WORKFLOW_STEPS = [
-  {
-    step: '01',
-    title: 'Capture in seconds',
-    description:
-      'Jot down a thought, snap a photo, record a voice note, or dictate a reminder using Quick Capture from desktop or mobile.',
-  },
-  {
-    step: '02',
-    title: 'Live on one timeline',
-    description:
-      'Everything settles chronologically into your Living Timeline and private Memory Vault—searchable across days, months, and years.',
-  },
-  {
-    step: '03',
-    title: 'Remember when it matters',
-    description:
-      'LIFE PULSE delivers dependable alerts on schedule while On This Day and Reflections reconnect your past with what comes next.',
+    title: 'Export & Erase',
+    description: 'Download JSON or permanently delete anytime.',
   },
 ] as const;
 
@@ -191,40 +143,37 @@ export function LandingPageView({
 
       <main className="w-full flex-1">
         {supabaseMissingNotice && (
-          <div className="w-full border-b border-status-warning-border bg-status-warning-bg px-5 py-3 text-xs text-status-warning sm:px-8 lg:px-12">
+          <div className="w-full border-b border-status-warning-border bg-status-warning-bg px-6 py-3 text-xs text-status-warning sm:px-10 lg:px-16">
             <div className="flex items-center gap-2.5">
               <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
               <span>
-                Connect <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-                <code className="font-mono">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> in{' '}
-                <code className="font-mono">.env.local</code> to enable live authentication and cloud
-                persistence.
+                Add Supabase keys in <code className="font-mono">.env.local</code> to enable cloud
+                auth.
               </span>
             </div>
           </div>
         )}
 
-        {/* 1. HERO + INTERACTIVE PRODUCT STAGE (with LIFELOG Blue & Cream grainy sunrise aura) */}
-        <section className="relative w-full overflow-hidden border-b border-line px-5 py-14 sm:px-8 sm:py-20 lg:px-12 lg:py-24">
+        {/* 1. HERO + TRANSPARENT INTERACTIVE STAGE */}
+        <section className="relative w-full overflow-hidden border-b border-line px-6 py-16 sm:px-10 sm:py-24 lg:px-16 lg:py-28">
           <SunriseGrainBackdrop variant="hero" />
 
-          <div className="relative z-10">
-            <div className="grid gap-10 lg:grid-cols-[1fr_auto] lg:items-end">
-              <div className="space-y-5">
-                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-secondary">
-                  Personal Intelligence Platform · Web PWA &amp; Mobile
-                </p>
-                <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-ink sm:text-5xl lg:text-6xl">
-                  Your Life, Remembered.
-                </h1>
-                <p className="max-w-2xl text-base leading-relaxed text-ink-secondary sm:text-lg">
-                  LIFELOG unites your chronological memories, daily activities, durable cloud
-                  reminders, and optional grounded AI into one continuously evolving private
-                  timeline—connecting your past, present, and future.
-                </p>
-              </div>
+          <div className="relative z-10 space-y-12 lg:space-y-16">
+            <div className="mx-auto flex max-w-3xl flex-col items-center text-center space-y-6">
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-secondary">
+                Personal Timeline · Web PWA &amp; Mobile
+              </p>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-6xl lg:text-[64px] lg:leading-[1.05]">
+                Your Life, Remembered.
+              </h1>
+
+              <p className="max-w-xl text-base leading-relaxed text-ink-secondary sm:text-lg">
+                Memories, daily plans, and dependable cloud reminders—united in one private
+                timeline.
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 <Link
                   href={primaryHref}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
@@ -236,7 +185,7 @@ export function LandingPageView({
                 {sessionState === 'signedOut' && (
                   <Link
                     href="/login"
-                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line-strong bg-canvas/90 backdrop-blur-xs px-5 text-sm font-medium text-ink transition-colors hover:bg-canvas"
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-ink/20 bg-canvas/55 backdrop-blur-sm px-6 text-sm font-medium text-ink transition-colors hover:bg-canvas/85 dark:border-white/20"
                   >
                     Sign In
                   </Link>
@@ -245,7 +194,7 @@ export function LandingPageView({
                 {localPreviewAvailable && sessionState === 'signedOut' && (
                   <Link
                     href="/home"
-                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line bg-canvas/85 backdrop-blur-xs px-4 font-mono text-xs font-medium text-ink-secondary hover:bg-canvas hover:text-ink"
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-ink/15 bg-canvas/40 backdrop-blur-sm px-4 font-mono text-xs text-ink-secondary hover:bg-canvas/70 hover:text-ink dark:border-white/15"
                   >
                     Local Preview
                   </Link>
@@ -253,119 +202,86 @@ export function LandingPageView({
               </div>
             </div>
 
-            {/* Honest Architecture Summary Strip */}
-            <div className="mt-10 grid gap-px overflow-hidden rounded-xl border border-line bg-line/80 backdrop-blur-xs sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { label: 'Core Principle', value: 'Useful 100% without AI' },
-                { label: 'Reminder Engine', value: 'Durable pg_cron + Web Push' },
-                { label: 'Media Isolation', value: 'Private Bucket + Signed URLs' },
-                { label: 'Platforms', value: 'Next.js Web PWA + Expo Mobile' },
-              ].map((spec) => (
-                <div key={spec.label} className="bg-canvas/85 px-4 py-3.5 space-y-0.5">
-                  <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
-                    {spec.label}
-                  </p>
-                  <p className="text-sm font-semibold text-ink">{spec.value}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Interactive 4-Tab Product Stage */}
-            <div className="mt-10">
+            <div className="mx-auto w-full max-w-6xl">
               <HeroInteractivePreview />
             </div>
           </div>
         </section>
 
-        {/* 2. SIX CORE PRODUCT PILLARS */}
+        {/* 2. CORE PILLARS — OPEN TRANSPARENT HAIRLINE GRID */}
         <section
           id="features"
           aria-labelledby="features-heading"
-          className="w-full border-b border-line px-5 py-16 sm:px-8 lg:px-12 lg:py-20"
+          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
         >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-2">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-                01 — Product Architecture
-              </p>
-              <h2
-                id="features-heading"
-                className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
-              >
-                One living timeline. Six integrated modules.
-              </h2>
-            </div>
-            <p className="max-w-md text-sm text-ink-secondary">
-              Built as a personal intelligence system—not a generic to-do list, diary, or
-              disconnected calendar.
-            </p>
-          </div>
-
-          <div className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-2 lg:grid-cols-3">
-            {CORE_PILLARS.map(({ index, title, Icon, summary, detail }) => (
-              <article key={index} className="flex flex-col justify-between bg-canvas p-6 space-y-5">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] font-semibold tracking-widest text-ink-muted">
-                      {index}
-                    </span>
-                    <div className="flex size-8 items-center justify-center rounded-lg border border-line bg-surface text-ink">
-                      <Icon className="size-4" aria-hidden="true" />
-                    </div>
-                  </div>
-                  <h3 className="text-lg font-semibold tracking-tight text-ink">{title}</h3>
-                  <p className="text-sm leading-relaxed text-ink-secondary">{summary}</p>
-                </div>
-                <p className="border-t border-line pt-3 font-mono text-[11px] leading-relaxed text-ink-muted">
-                  {detail}
+          <div className="mx-auto w-full max-w-6xl space-y-12">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-2">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+                  01 — Modules
                 </p>
-              </article>
-            ))}
+                <h2
+                  id="features-heading"
+                  className="text-2xl font-semibold tracking-tight text-ink sm:text-4xl"
+                >
+                  Everything in one place.
+                </h2>
+              </div>
+              <p className="max-w-sm text-sm text-ink-secondary">
+                Six focused tools built around a single chronological timeline.
+              </p>
+            </div>
+
+            <div className="grid border-t border-line md:grid-cols-2 lg:grid-cols-3">
+              {CORE_PILLARS.map(({ index, title, Icon, summary }) => (
+                <article
+                  key={index}
+                  className="flex flex-col justify-between border-b border-line bg-transparent py-7 pr-6 space-y-4 md:odd:pr-8 lg:px-6 lg:first:pl-0 lg:[&:nth-child(4)]:pl-0 lg:border-r lg:[&:nth-child(3n)]:border-r-0"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[11px] text-ink-muted">{index}</span>
+                    <Icon className="size-4 text-ink-secondary" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-base font-semibold tracking-tight text-ink">{title}</h3>
+                    <p className="text-sm leading-relaxed text-ink-secondary">{summary}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* 3. LIFE PULSE 2.0 SPOTLIGHT */}
+        {/* 3. LIFE PULSE 2.0 — CLEAN BALANCED SPLIT */}
         <section
           id="life-pulse"
           aria-labelledby="pulse-heading"
-          className="w-full border-b border-line bg-surface px-5 py-16 sm:px-8 lg:px-12 lg:py-20"
+          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
         >
-          <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
+          <div className="mx-auto grid w-full max-w-6xl gap-12 lg:grid-cols-2 lg:items-center">
             <div className="space-y-4">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
                 02 — LIFE PULSE 2.0
               </p>
               <h2
                 id="pulse-heading"
-                className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
+                className="text-2xl font-semibold tracking-tight text-ink sm:text-4xl"
               >
-                Dependable reminders before intelligent ones.
+                Reminders that actually arrive.
               </h2>
-              <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
-                Browser timers fail the moment you close a tab. LIFELOG moves scheduling into a
-                durable server-side PostgreSQL pipeline—complete with atomic claiming, delivery
-                logs, custom sounds, voice dictation, and an unmistakable monochrome pixel alert.
+              <p className="max-w-md text-sm leading-relaxed text-ink-secondary sm:text-base">
+                Server-scheduled alerts with voice dictation, custom recorded chimes, and quiet
+                hours—never tied to an open tab.
               </p>
-              <div className="rounded-xl border border-line bg-canvas p-4 font-mono text-xs text-ink-secondary space-y-1.5">
-                <p className="text-[10.5px] uppercase tracking-widest text-ink-muted">
-                  Execution Pipeline
-                </p>
-                <p className="text-ink">
-                  PostgreSQL → pg_cron → claim_due_reminders → Edge Worker → Quiet Hours →
-                  Idempotent Notification → Web Push &amp; Delivery Log
-                </p>
-              </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-px border border-line bg-line sm:grid-cols-2 rounded-2xl overflow-hidden">
               {PULSE_GUARANTEES.map(({ Icon, title, description }) => (
                 <div
                   key={title}
-                  className="rounded-xl border border-line bg-canvas p-5 space-y-2.5"
+                  className="bg-canvas/75 backdrop-blur-xs p-6 space-y-2.5"
                 >
-                  <div className="flex size-8 items-center justify-center rounded-lg border border-line bg-surface text-ink">
-                    <Icon className="size-4" aria-hidden="true" />
-                  </div>
+                  <Icon className="size-4 text-ink" aria-hidden="true" />
                   <h3 className="text-sm font-semibold text-ink">{title}</h3>
                   <p className="text-xs leading-relaxed text-ink-secondary">{description}</p>
                 </div>
@@ -374,85 +290,66 @@ export function LandingPageView({
           </div>
         </section>
 
-        {/* 4. CROSS-PLATFORM: WEB PWA + MOBILE */}
+        {/* 4. CROSS-PLATFORM — TRANSPARENT WIREFRAME SHOWCASE */}
         <section
           id="platforms"
           aria-labelledby="platforms-heading"
-          className="w-full border-b border-line px-5 py-16 sm:px-8 lg:px-12 lg:py-20"
+          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
         >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-2">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-                03 — Cross-Platform Parity
-              </p>
-              <h2
-                id="platforms-heading"
-                className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
-              >
-                One personal timeline across Web PWA and Mobile.
-              </h2>
-            </div>
-            <p className="max-w-md text-sm text-ink-secondary">
-              Capture on your phone in the moment; organize, reflect, and review on your desktop—
-              synchronized live over Supabase Realtime.
-            </p>
-          </div>
-
-          <div className="mt-10 grid gap-5 lg:grid-cols-[1.35fr_0.65fr]">
-            {/* Web PWA Frame */}
-            <div className="rounded-2xl border border-line bg-surface p-6 space-y-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex size-9 items-center justify-center rounded-lg border border-line bg-canvas text-ink">
-                    <Monitor className="size-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-semibold text-ink">Next.js 16 Web PWA</h3>
-                    <p className="font-mono text-[11px] text-ink-muted">
-                      Installable Desktop &amp; Browser App · Service Worker Web Push
-                    </p>
-                  </div>
-                </div>
-                <span className="rounded-md border border-line bg-canvas px-2 py-0.5 font-mono text-[10px] uppercase text-ink-secondary">
-                  Full-Width Workspace
-                </span>
+          <div className="mx-auto w-full max-w-6xl space-y-12">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-2">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+                  03 — Sync Everywhere
+                </p>
+                <h2
+                  id="platforms-heading"
+                  className="text-2xl font-semibold tracking-tight text-ink sm:text-4xl"
+                >
+                  Web PWA &amp; Mobile, in realtime.
+                </h2>
               </div>
+              <p className="max-w-sm text-sm text-ink-secondary">
+                Capture on mobile. Review on desktop. Always in sync.
+              </p>
+            </div>
 
-              <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-                <div className="rounded-xl border border-line bg-canvas p-3 space-y-1.5 font-mono text-[11px]">
-                  <p className="px-2 py-1 text-[10px] uppercase tracking-wider text-ink-muted">
-                    Sidebar
-                  </p>
-                  {['Home', 'Timeline', 'Life Pulse', 'Memory Vault', 'Calendar', 'Insights'].map(
-                    (nav, idx) => (
+            <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+              {/* Desktop Wireframe */}
+              <div className="rounded-2xl border border-line bg-transparent p-6 space-y-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <Monitor className="size-4 text-ink" aria-hidden="true" />
+                    <span className="text-sm font-semibold text-ink">Desktop &amp; Web PWA</span>
+                  </div>
+                  <span className="font-mono text-[10.5px] text-ink-muted">Ctrl K · Web Push</span>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-[164px_1fr]">
+                  <div className="rounded-xl border border-line bg-transparent p-3 space-y-1 font-mono text-[11px]">
+                    {['Home', 'Timeline', 'Life Pulse', 'Vault', 'Insights'].map((nav, idx) => (
                       <div
                         key={nav}
                         className={
                           idx === 1
                             ? 'rounded-md bg-accent px-2.5 py-1.5 font-medium text-accent-foreground'
-                            : 'rounded-md px-2.5 py-1.5 text-ink-secondary'
+                            : 'px-2.5 py-1.5 text-ink-secondary'
                         }
                       >
                         {nav}
                       </div>
-                    )
-                  )}
-                </div>
-
-                <div className="rounded-xl border border-line bg-canvas p-4 space-y-3">
-                  <div className="flex items-center justify-between border-b border-line pb-2.5">
-                    <p className="text-xs font-semibold text-ink">Living Timeline · Today</p>
-                    <span className="font-mono text-[10px] text-ink-muted">Ctrl K · Capture</span>
+                    ))}
                   </div>
-                  <div className="space-y-2">
+
+                  <div className="rounded-xl border border-line bg-transparent p-4 space-y-2.5">
                     {[
-                      '08:00 · Morning journaling & reflection',
-                      '13:30 · Architecture review milestone',
-                      '18:00 · Evening walk · Photo attached',
+                      '08:00 · Morning reflection',
+                      '13:30 · Project milestone',
+                      '18:00 · Evening walk · Photo',
                     ].map((row) => (
                       <div
                         key={row}
-                        className="rounded-lg border border-line bg-surface px-3 py-2 font-mono text-[11px] text-ink-secondary"
+                        className="rounded-lg border border-line/80 px-3 py-2 font-mono text-[11px] text-ink-secondary"
                       >
                         {row}
                       </div>
@@ -460,201 +357,139 @@ export function LandingPageView({
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Expo Mobile Frame */}
-            <div className="rounded-2xl border border-line bg-surface p-6 space-y-5">
-              <div className="flex items-center gap-2.5">
-                <div className="flex size-9 items-center justify-center rounded-lg border border-line bg-canvas text-ink">
-                  <Smartphone className="size-4" aria-hidden="true" />
+              {/* Mobile Wireframe */}
+              <div className="rounded-2xl border border-line bg-transparent p-6 space-y-5">
+                <div className="flex items-center gap-2.5">
+                  <Smartphone className="size-4 text-ink" aria-hidden="true" />
+                  <span className="text-sm font-semibold text-ink">Mobile App</span>
                 </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-ink">Expo SDK 54 Mobile</h3>
-                  <p className="font-mono text-[11px] text-ink-muted">
-                    Native Camera · Mic · Local Alerts
-                  </p>
-                </div>
-              </div>
 
-              <div className="rounded-2xl border border-line-strong bg-canvas p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-semibold tracking-wider text-ink">
-                    LIFELOG
-                  </span>
-                  <span className="font-mono text-[10px] text-ink-muted">Realtime Sync</span>
-                </div>
-                <div className="space-y-2">
-                  <div className="rounded-lg border border-line bg-surface p-2.5">
-                    <p className="font-mono text-[10px] text-ink-muted">QUICK CAPTURE</p>
-                    <p className="text-xs font-medium text-ink">Text · Photo · Voice Note</p>
+                <div className="rounded-2xl border border-line bg-transparent p-4 space-y-3">
+                  <div className="flex items-center justify-between font-mono text-[10px] text-ink-muted">
+                    <span className="font-semibold text-ink">LIFELOG</span>
+                    <span>Live Sync</span>
                   </div>
-                  <div className="rounded-lg border border-line bg-surface p-2.5">
-                    <p className="font-mono text-[10px] text-ink-muted">DAILY REFLECTION</p>
-                    <p className="text-xs font-medium text-ink">
-                      Synced to Timeline &amp; Reflections
-                    </p>
+                  <div className="space-y-2">
+                    <div className="rounded-lg border border-line/80 p-2.5 text-xs text-ink">
+                      Text · Photo · Voice
+                    </div>
+                    <div className="rounded-lg border border-line/80 p-2.5 text-xs text-ink-secondary">
+                      Daily Reflection
+                    </div>
                   </div>
-                </div>
-                <div className="grid grid-cols-5 gap-1 rounded-xl border border-line bg-surface p-1.5 text-center font-mono text-[9px] text-ink-muted">
-                  <span>HOME</span>
-                  <span className="rounded-md bg-accent py-0.5 text-accent-foreground">TIME</span>
-                  <span className="rounded-md border border-line py-0.5 text-ink">+</span>
-                  <span>PULSE</span>
-                  <span>VAULT</span>
+                  <div className="grid grid-cols-5 gap-1 rounded-xl border border-line p-1 text-center font-mono text-[9px] text-ink-muted">
+                    <span>HOME</span>
+                    <span className="rounded bg-accent py-0.5 text-accent-foreground">TIME</span>
+                    <span className="text-ink">+</span>
+                    <span>PULSE</span>
+                    <span>VAULT</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 5. PRIVACY & SECURITY ARCHITECTURE */}
+        {/* 5. PRIVACY — CENTERED HEADER + TRANSPARENT 4-COLUMN STRIP */}
         <section
           id="privacy"
           aria-labelledby="privacy-heading"
-          className="w-full border-b border-line bg-surface px-5 py-16 sm:px-8 lg:px-12 lg:py-20"
+          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
         >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-2">
+          <div className="mx-auto w-full max-w-6xl space-y-12">
+            <div className="mx-auto max-w-2xl text-center space-y-3">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-                04 — Privacy &amp; Data Ownership
+                04 — Privacy
               </p>
               <h2
                 id="privacy-heading"
-                className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
+                className="text-2xl font-semibold tracking-tight text-ink sm:text-4xl"
               >
-                Built for years of personal history.
+                Your history belongs only to you.
               </h2>
+              <div className="flex items-center justify-center gap-4 pt-1 text-xs">
+                <Link href="/privacy" className="font-medium text-ink underline underline-offset-4">
+                  Privacy Policy
+                </Link>
+                <Link
+                  href="/terms"
+                  className="text-ink-secondary underline underline-offset-4 hover:text-ink"
+                >
+                  Terms of Service
+                </Link>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                href="/privacy"
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line-strong bg-canvas px-3.5 text-xs font-medium text-ink hover:bg-surface-muted transition-colors"
-              >
-                <span>Read Privacy Policy</span>
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/terms"
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-canvas px-3.5 text-xs font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink transition-colors"
-              >
-                <span>Terms of Service</span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {SECURITY_PILLARS.map(({ Icon, title, description }) => (
-              <div
-                key={title}
-                className="rounded-xl border border-line bg-canvas p-5 space-y-2.5"
-              >
-                <div className="flex size-8 items-center justify-center rounded-lg border border-line bg-surface text-ink">
-                  <Icon className="size-4" aria-hidden="true" />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {SECURITY_PILLARS.map(({ Icon, title, description }) => (
+                <div
+                  key={title}
+                  className="rounded-xl border border-line bg-transparent p-5 space-y-2.5"
+                >
+                  <Icon className="size-4 text-ink" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-ink">{title}</h3>
+                  <p className="text-xs leading-relaxed text-ink-secondary">{description}</p>
                 </div>
-                <h3 className="text-sm font-semibold text-ink">{title}</h3>
-                <p className="text-xs leading-relaxed text-ink-secondary">{description}</p>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* 6. THREE-STEP WORKFLOW */}
-        <section
-          aria-labelledby="workflow-heading"
-          className="w-full border-b border-line px-5 py-16 sm:px-8 lg:px-12 lg:py-20"
-        >
-          <div className="space-y-2">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-              05 — Daily Rhythm
-            </p>
-            <h2
-              id="workflow-heading"
-              className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
-            >
-              Simple enough to use every day.
-            </h2>
-          </div>
-
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            {WORKFLOW_STEPS.map(({ step, title, description }) => (
-              <div
-                key={step}
-                className="rounded-xl border border-line bg-surface p-6 space-y-3"
-              >
-                <span className="inline-flex rounded-md border border-line bg-canvas px-2 py-0.5 font-mono text-xs font-semibold text-ink">
-                  {step}
-                </span>
-                <h3 className="text-base font-semibold text-ink">{title}</h3>
-                <p className="text-sm leading-relaxed text-ink-secondary">{description}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 7. FAQ */}
+        {/* 6. FAQ — CLEAN 40/60 SPLIT */}
         <section
           id="faq"
           aria-labelledby="faq-heading"
-          className="w-full border-b border-line bg-surface px-5 py-16 sm:px-8 lg:px-12 lg:py-20"
+          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
         >
-          <div className="grid gap-10 lg:grid-cols-[0.75fr_1.25fr] lg:items-start">
+          <div className="mx-auto grid w-full max-w-6xl gap-10 lg:grid-cols-[0.7fr_1.3fr] lg:items-start">
             <div className="space-y-2">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-                06 — Questions
+                05 — FAQ
               </p>
               <h2
                 id="faq-heading"
                 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
               >
-                Clear answers, zero hype.
+                Common questions.
               </h2>
-              <p className="text-sm leading-relaxed text-ink-secondary">
-                Everything about privacy, AI consent, offline/cloud reminder delivery, and owning
-                your personal archive.
-              </p>
             </div>
 
             <WebsiteFaq />
           </div>
         </section>
 
-        {/* 8. CLOSING CTA (with matching LIFELOG Blue & Cream grainy sunrise aura) */}
-        <section className="w-full px-5 py-16 sm:px-8 lg:px-12 lg:py-20">
-          <div className="relative overflow-hidden rounded-2xl border border-line-strong px-8 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24">
-            <SunriseGrainBackdrop variant="cta" />
+        {/* 7. CLOSING CTA — OPEN CENTERED TYPOGRAPHY ON GRAINY BLUE & CREAM SUNRISE */}
+        <section className="relative w-full overflow-hidden px-6 py-24 sm:px-10 sm:py-32 lg:px-16 lg:py-36">
+          <SunriseGrainBackdrop variant="cta" />
 
-            <div className="relative z-10 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
-              <div className="space-y-3">
-                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-secondary">
-                  Start Today
-                </p>
-                <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                  Never rely on memory alone for what matters most.
-                </h2>
-                <p className="max-w-xl text-sm leading-relaxed text-ink-secondary sm:text-base">
-                  Set up your private timeline, configure your timezone and Quiet Hours, and capture
-                  your first memory in under two minutes.
-                </p>
-              </div>
+          <div className="relative z-10 mx-auto flex max-w-2xl flex-col items-center text-center space-y-6">
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-secondary">
+              Less, but better
+            </p>
+            <h2 className="text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
+              Start your timeline today.
+            </h2>
+            <p className="max-w-md text-sm leading-relaxed text-ink-secondary sm:text-base">
+              Everything you need to remember what matters. Nothing more.
+            </p>
 
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Link
+                href={primaryHref}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
+              >
+                <span>{primaryLabel}</span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+              {sessionState === 'signedOut' && (
                 <Link
-                  href={primaryHref}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
+                  href="/login"
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-ink/20 bg-canvas/55 backdrop-blur-sm px-6 text-sm font-medium text-ink transition-colors hover:bg-canvas/85 dark:border-white/20"
                 >
-                  <span>{primaryLabel}</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
+                  Sign In
                 </Link>
-                {sessionState === 'signedOut' && (
-                  <Link
-                    href="/login"
-                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line-strong bg-canvas/90 backdrop-blur-xs px-5 text-sm font-medium text-ink transition-colors hover:bg-canvas"
-                  >
-                    Sign In
-                  </Link>
-                )}
-              </div>
+              )}
             </div>
           </div>
         </section>

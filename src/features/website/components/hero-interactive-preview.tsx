@@ -109,23 +109,23 @@ const TIMELINE_SAMPLE: Record<
       time: '07:30',
       type: 'Memory',
       title: 'Morning run along the seawall',
-      detail: 'Cool air, 5 km loop completed before sunrise. Attached 1 photo.',
+      detail: '5 km sunrise loop · 1 photo',
       status: 'Completed',
     },
     {
       horizon: 'TODAY',
       time: '14:00',
       type: 'Activity',
-      title: 'Finalize Q1 design review notes',
-      detail: 'Original date preserved—explicitly reschedule if unfinished.',
+      title: 'Finalize Q1 design review',
+      detail: 'Original date kept until rescheduled',
       status: 'In progress',
     },
     {
       horizon: 'UPCOMING',
       time: '19:00',
       type: 'Event',
-      title: 'Family dinner & annual planning',
-      detail: 'LIFE PULSE reminder set for 18:15 (Crisp Bell · 2×).',
+      title: 'Family dinner & planning',
+      detail: 'Alert at 18:15 · Crisp Bell · 2×',
       status: 'Planned',
     },
   ],
@@ -134,8 +134,8 @@ const TIMELINE_SAMPLE: Record<
       horizon: 'PAST',
       time: 'Mon · 09:00',
       type: 'Milestone',
-      title: 'Shipped personal archive backup',
-      detail: 'Linked to Goal: Digital Resilience 2026.',
+      title: 'Personal archive backup',
+      detail: 'Goal · Digital Resilience',
       status: 'Completed',
     },
     {
@@ -143,15 +143,15 @@ const TIMELINE_SAMPLE: Record<
       time: 'Wed · 14:00',
       type: 'Reflection',
       title: 'Mid-week clarity check-in',
-      detail: 'Persisted to both Timeline and Daily Reflections.',
+      detail: 'Synced to Timeline & Reflections',
       status: 'Completed',
     },
     {
       horizon: 'UPCOMING',
       time: 'Fri · 10:00',
       type: 'Activity',
-      title: 'Renew passport & travel documents',
-      detail: 'LIFE PULSE cloud reminder scheduled via pg_cron.',
+      title: 'Renew passport documents',
+      detail: 'Scheduled in LIFE PULSE',
       status: 'Planned',
     },
   ],
@@ -160,24 +160,24 @@ const TIMELINE_SAMPLE: Record<
       horizon: 'PAST',
       time: 'Dec 04',
       type: 'Memory',
-      title: 'Weekend coastal road trip',
-      detail: '4 photos + 1 voice memo stored privately in Memory Vault.',
+      title: 'Coastal weekend trip',
+      detail: '4 photos · 1 voice memo',
       status: 'Completed',
     },
     {
       horizon: 'TODAY',
       time: 'Dec 30',
       type: 'Goal',
-      title: 'Close out year-end personal review',
-      detail: 'Deterministic insights grounded strictly in your real records.',
+      title: 'Year-end personal review',
+      detail: 'Grounded in real records',
       status: 'In progress',
     },
     {
       horizon: 'UPCOMING',
       time: 'Jan 03',
       type: 'Milestone',
-      title: 'Launch personal reading challenge',
-      detail: 'Monthly recurring reflection reminder scheduled.',
+      title: 'Reading challenge launch',
+      detail: 'Monthly recurring reminder',
       status: 'Planned',
     },
   ],
@@ -187,23 +187,23 @@ const TIMELINE_SAMPLE: Record<
       time: '2024 · Dec 30',
       type: 'On This Day',
       title: 'Moved into the new studio workspace',
-      detail: 'Resurfaced automatically from exact calendar-date match.',
-      status: 'Archived memory',
+      detail: 'Exact calendar-date match',
+      status: 'Memory',
     },
     {
       horizon: 'PAST',
       time: '2025 · Dec 30',
       type: 'Reflection',
-      title: 'Lessons learned from building in public',
-      detail: 'Referenced by Weekly Summary with direct entry citation.',
+      title: 'Lessons from building calmly',
+      detail: 'Cited in yearly summary',
       status: 'Completed',
     },
     {
       horizon: 'UPCOMING',
       time: '2027 · Q1',
       type: 'Goal',
-      title: 'Complete marathon training block',
-      detail: '4 linked milestones on the Living Timeline.',
+      title: 'Marathon training block',
+      detail: '4 linked milestones',
       status: 'Planned',
     },
   ],
@@ -215,27 +215,24 @@ const CAPTURE_PRESETS = [
     mode: 'Voice / Natural Language',
     input: 'Tomorrow 9:00 AM remind me to review my project proposal',
     detectedType: 'Scheduled Reminder',
-    detectedDate: 'Tomorrow · 09:00 (Local Timezone)',
+    detectedDate: 'Tomorrow · 09:00',
     tags: ['#proposal', '#work'],
-    note: 'Deterministic parser resolves date first; AI remains optional & approval-gated.',
   },
   {
     id: 'memory',
     mode: 'Text + Photo',
-    input: 'Evening coffee with old college friends after two years #friends #gratitude',
+    input: 'Evening coffee with college friends #friends #gratitude',
     detectedType: 'Memory Entry',
-    detectedDate: 'Today · Private Vault Attachment Ready',
+    detectedDate: 'Today · Private Vault',
     tags: ['#friends', '#gratitude'],
-    note: 'Original media saved to private Supabase Storage with short-lived signed URLs.',
   },
   {
     id: 'voice',
     mode: 'Voice Recording',
-    input: 'Original audio preserved (00:42 · audio/webm) — transcription strictly opt-in',
+    input: 'Original audio clip · 00:42 · transcription opt-in',
     detectedType: 'Voice Memory',
-    detectedDate: 'Today · Audio File Preserved',
+    detectedDate: 'Today · Audio Saved',
     tags: ['#voice-note', '#ideas'],
-    note: 'Voice clips save as real audio files even without transcription consent enabled.',
   },
 ] as const;
 
@@ -295,9 +292,9 @@ export function HeroInteractivePreview() {
   const pixelGrid = PIXEL_FRAMES[pixelFrame]!;
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-line-strong bg-surface/92 backdrop-blur-sm">
-      {/* Window Chrome + Tab Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas/95 px-4 py-3 sm:px-5">
+    <div className="w-full overflow-hidden rounded-2xl border border-ink/15 bg-canvas/55 backdrop-blur-md dark:border-white/15 dark:bg-canvas/45">
+      {/* Transparent Top Tab Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 bg-canvas/35 px-4 py-3 sm:px-6 dark:border-white/10">
         <div
           role="tablist"
           aria-label="Interactive product preview"
@@ -318,7 +315,7 @@ export function HeroInteractivePreview() {
                   'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                   active
                     ? 'bg-accent text-accent-foreground'
-                    : 'text-ink-secondary hover:bg-surface-muted hover:text-ink'
+                    : 'text-ink-secondary hover:bg-canvas/50 hover:text-ink'
                 )}
               >
                 <Icon className="size-3.5" aria-hidden="true" />
@@ -328,13 +325,13 @@ export function HeroInteractivePreview() {
           })}
         </div>
 
-        <span className="rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+        <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
           Interactive Preview · Example Data
         </span>
       </div>
 
-      {/* Stage Body */}
-      <div className="p-5 sm:p-6">
+      {/* Transparent Stage Body */}
+      <div className="p-5 sm:p-7">
         {activeTab === 'timeline' && (
           <div
             role="tabpanel"
@@ -343,15 +340,10 @@ export function HeroInteractivePreview() {
             className="space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-mono text-[10.5px] uppercase tracking-widest text-ink-muted">
-                  Chronological Stream · Past · Present · Future
-                </p>
-                <p className="text-sm font-semibold text-ink">
-                  Every memory, task, event, and milestone in one place
-                </p>
-              </div>
-              <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5">
+              <p className="font-mono text-[11px] uppercase tracking-widest text-ink-secondary">
+                Past · Present · Future
+              </p>
+              <div className="inline-flex rounded-lg border border-ink/12 bg-canvas/45 p-0.5 dark:border-white/12">
                 {(['Day', 'Week', 'Month', 'Year'] as const).map((range) => (
                   <button
                     key={range}
@@ -370,35 +362,31 @@ export function HeroInteractivePreview() {
               </div>
             </div>
 
-            <div className="divide-y divide-line rounded-xl border border-line bg-canvas">
+            <div className="divide-y divide-ink/10 rounded-xl border border-ink/12 bg-canvas/45 backdrop-blur-xs dark:divide-white/10 dark:border-white/12">
               {TIMELINE_SAMPLE[timelineRange].map((item) => (
                 <div
                   key={`${timelineRange}-${item.title}`}
-                  className="grid gap-3 px-4 py-3.5 sm:grid-cols-[120px_1fr_auto] sm:items-center"
+                  className="grid gap-3 px-4 py-3.5 sm:grid-cols-[112px_1fr_auto] sm:items-center"
                 >
-                  <div className="space-y-0.5">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                  <div>
+                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-ink-muted">
                       {item.horizon}
                     </span>
                     <p className="font-mono text-xs font-semibold text-ink">{item.time}</p>
                   </div>
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-ink">{item.title}</p>
-                      <span className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-secondary">
+                      <span className="rounded border border-ink/12 px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-secondary dark:border-white/12">
                         {item.type}
                       </span>
                     </div>
                     <p className="text-xs text-ink-secondary">{item.detail}</p>
                   </div>
-                  <div className="shrink-0">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-surface px-2.5 py-0.5 font-mono text-[10.5px] text-ink">
-                      {item.status === 'Completed' && (
-                        <Check className="size-3" aria-hidden="true" />
-                      )}
-                      {item.status}
-                    </span>
-                  </div>
+                  <span className="inline-flex w-fit items-center gap-1 rounded-full border border-ink/15 px-2.5 py-0.5 font-mono text-[10.5px] text-ink dark:border-white/15">
+                    {item.status === 'Completed' && <Check className="size-3" aria-hidden="true" />}
+                    {item.status}
+                  </span>
                 </div>
               ))}
             </div>
@@ -413,8 +401,8 @@ export function HeroInteractivePreview() {
             className="space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-ink">
-                Capture text, photos, voice memos, or reminders in one line
+              <p className="font-mono text-[11px] uppercase tracking-widest text-ink-secondary">
+                One-Line Capture
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 {CAPTURE_PRESETS.map((preset, idx) => (
@@ -426,7 +414,7 @@ export function HeroInteractivePreview() {
                       'rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer',
                       capturePresetIndex === idx
                         ? 'border-accent bg-accent text-accent-foreground'
-                        : 'border-line bg-canvas text-ink-secondary hover:text-ink'
+                        : 'border-ink/12 bg-canvas/45 text-ink-secondary hover:text-ink dark:border-white/12'
                     )}
                   >
                     {preset.mode}
@@ -435,13 +423,13 @@ export function HeroInteractivePreview() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-line-strong bg-canvas p-4 space-y-4">
-              <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3.5 py-2.5">
-                <span className="font-mono text-[10.5px] uppercase tracking-wider text-ink-muted shrink-0">
+            <div className="rounded-xl border border-ink/12 bg-canvas/45 backdrop-blur-xs p-4 space-y-4 dark:border-white/12">
+              <div className="flex items-center gap-3 rounded-lg border border-ink/12 bg-canvas/55 px-3.5 py-2.5 dark:border-white/12">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted shrink-0">
                   Capture
                 </span>
                 <p className="flex-1 text-sm font-medium text-ink">{activeCapture.input}</p>
-                <div className="hidden items-center gap-1.5 text-ink-muted sm:flex">
+                <div className="hidden items-center gap-2 text-ink-muted sm:flex">
                   <FileText className="size-3.5" aria-hidden="true" />
                   <Camera className="size-3.5" aria-hidden="true" />
                   <Mic className="size-3.5" aria-hidden="true" />
@@ -449,29 +437,31 @@ export function HeroInteractivePreview() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-line bg-surface p-3 space-y-1">
+                <div className="rounded-lg border border-ink/10 bg-canvas/35 p-3 dark:border-white/10">
                   <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                    Structured Intent
+                    Intent
                   </p>
-                  <p className="text-xs font-semibold text-ink">{activeCapture.detectedType}</p>
+                  <p className="mt-0.5 text-xs font-semibold text-ink">
+                    {activeCapture.detectedType}
+                  </p>
                 </div>
-                <div className="rounded-lg border border-line bg-surface p-3 space-y-1">
+                <div className="rounded-lg border border-ink/10 bg-canvas/35 p-3 dark:border-white/10">
                   <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                    Schedule / Storage
+                    Timing
                   </p>
-                  <p className="text-xs font-semibold text-ink">{activeCapture.detectedDate}</p>
+                  <p className="mt-0.5 text-xs font-semibold text-ink">
+                    {activeCapture.detectedDate}
+                  </p>
                 </div>
-                <div className="rounded-lg border border-line bg-surface p-3 space-y-1">
+                <div className="rounded-lg border border-ink/10 bg-canvas/35 p-3 dark:border-white/10">
                   <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
                     Tags
                   </p>
-                  <p className="font-mono text-xs font-semibold text-ink">
+                  <p className="mt-0.5 font-mono text-xs font-semibold text-ink">
                     {activeCapture.tags.join('  ')}
                   </p>
                 </div>
               </div>
-
-              <p className="text-xs text-ink-secondary">{activeCapture.note}</p>
             </div>
           </div>
         )}
@@ -481,77 +471,67 @@ export function HeroInteractivePreview() {
             role="tabpanel"
             id="preview-panel-pulse"
             aria-labelledby="preview-tab-pulse"
-            className="grid gap-5 lg:grid-cols-[1.2fr_1fr] lg:items-center"
+            className="grid gap-6 lg:grid-cols-[1.25fr_1fr] lg:items-center"
           >
-            {/* Authentic Monochrome Pixel-Matrix Alert Card */}
-            <div className="rounded-xl border border-line-strong bg-canvas p-5 space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-surface text-ink">
-                    <svg
-                      viewBox="0 0 43 43"
-                      className="size-10"
-                      aria-hidden="true"
-                      shapeRendering="crispEdges"
-                    >
-                      {pixelGrid.map((row, r) =>
-                        row.split('').map((cell, c) => (
-                          <rect
-                            key={`${r}-${c}`}
-                            x={c * 4}
-                            y={r * 4}
-                            width={3}
-                            height={3}
-                            rx={0.4}
-                            fill="currentColor"
-                            opacity={cell === '1' ? 1 : 0.12}
-                          />
-                        ))
-                      )}
-                    </svg>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
-                      LIFE PULSE 2.0 · LIVE ALERT
-                    </p>
-                    <p className="text-base font-semibold text-ink">
-                      Review project proposal &amp; send feedback
-                    </p>
-                    <p className="font-mono text-[11px] text-ink-secondary">
-                      09:00 · Repeat 2× · Max 15s · Cloud pg_cron verified
-                    </p>
-                  </div>
+            {/* Pixel-Matrix Alert Preview */}
+            <div className="rounded-xl border border-ink/15 bg-canvas/55 backdrop-blur-xs p-5 space-y-4 dark:border-white/15">
+              <div className="flex items-center gap-4">
+                <div className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-ink/15 bg-canvas/60 text-ink dark:border-white/15">
+                  <svg
+                    viewBox="0 0 43 43"
+                    className="size-10"
+                    aria-hidden="true"
+                    shapeRendering="crispEdges"
+                  >
+                    {pixelGrid.map((row, r) =>
+                      row.split('').map((cell, c) => (
+                        <rect
+                          key={`${r}-${c}`}
+                          x={c * 4}
+                          y={r * 4}
+                          width={3}
+                          height={3}
+                          rx={0.4}
+                          fill="currentColor"
+                          opacity={cell === '1' ? 1 : 0.12}
+                        />
+                      ))
+                    )}
+                  </svg>
+                </div>
+                <div className="space-y-1">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+                    LIFE PULSE 2.0 · LIVE ALERT
+                  </p>
+                  <p className="text-base font-semibold text-ink">Review project proposal</p>
+                  <p className="font-mono text-[11px] text-ink-secondary">
+                    09:00 · Repeat 2× · Max 15s
+                  </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3.5">
+              <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3.5 dark:border-white/10">
                 <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs font-medium text-accent-foreground">
                   <Check className="size-3.5" aria-hidden="true" />
-                  Mark Complete
+                  Complete
                 </span>
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-xs font-medium text-ink">
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-ink/15 bg-canvas/50 px-3 text-xs font-medium text-ink dark:border-white/15">
                   <CalendarClock className="size-3.5" aria-hidden="true" />
                   Snooze 15m
                 </span>
-                <span className="inline-flex h-8 items-center rounded-md border border-line bg-surface px-3 text-xs font-medium text-ink-secondary">
+                <span className="inline-flex h-8 items-center rounded-md border border-ink/12 px-3 text-xs text-ink-secondary dark:border-white/12">
                   Dismiss
                 </span>
               </div>
             </div>
 
-            {/* Real Offline Sound Preview Controls */}
+            {/* Real Offline Sound Preview */}
             <div className="space-y-3.5">
               <div className="space-y-1">
                 <p className="font-mono text-[10.5px] uppercase tracking-widest text-ink-muted">
-                  Built-In &amp; Custom Alert Sounds
+                  Built-In &amp; Custom Sounds
                 </p>
-                <p className="text-sm font-semibold text-ink">
-                  Test real LIFELOG chimes right here
-                </p>
-                <p className="text-xs text-ink-secondary">
-                  Choose built-in offline chimes, record your own voice/sound clip (up to 30s), and
-                  control exact repeat count and duration—with automatic Quiet Hours deferral.
-                </p>
+                <p className="text-sm font-semibold text-ink">Preview offline chimes</p>
               </div>
 
               <div className="flex flex-wrap gap-1.5">
@@ -568,7 +548,7 @@ export function HeroInteractivePreview() {
                       'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                       selectedSound === sound.id
                         ? 'border-accent bg-accent text-accent-foreground'
-                        : 'border-line bg-canvas text-ink-secondary hover:text-ink'
+                        : 'border-ink/15 bg-canvas/50 text-ink-secondary hover:text-ink dark:border-white/15'
                     )}
                   >
                     <Volume2 className="size-3.5" aria-hidden="true" />
@@ -580,12 +560,12 @@ export function HeroInteractivePreview() {
               <button
                 type="button"
                 onClick={handleToggleSoundPreview}
-                className="inline-flex h-9 items-center gap-2 rounded-md border border-line-strong bg-canvas px-4 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted cursor-pointer"
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-ink/20 bg-canvas/65 px-4 text-xs font-semibold text-ink transition-colors hover:bg-canvas cursor-pointer dark:border-white/20"
               >
                 {isPlayingSound ? (
                   <>
                     <Square className="size-3.5" aria-hidden="true" />
-                    <span>Stop Chime Preview</span>
+                    <span>Stop Chime</span>
                   </>
                 ) : (
                   <>
@@ -605,10 +585,10 @@ export function HeroInteractivePreview() {
             aria-labelledby="preview-tab-vault"
             className="grid gap-4 lg:grid-cols-2"
           >
-            <div className="rounded-xl border border-line bg-canvas p-4 space-y-3">
+            <div className="rounded-xl border border-ink/12 bg-canvas/45 backdrop-blur-xs p-4 space-y-3 dark:border-white/12">
               <div className="flex items-center justify-between">
                 <p className="font-mono text-[10.5px] uppercase tracking-widest text-ink-muted">
-                  Private Memory Vault
+                  Memory Vault
                 </p>
                 <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-ink-secondary">
                   <Lock className="size-3" aria-hidden="true" />
@@ -617,13 +597,13 @@ export function HeroInteractivePreview() {
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { kind: 'PHOTO', label: 'Seawall sunrise', meta: '1.4 MB · Private' },
-                  { kind: 'AUDIO', label: 'Idea voice memo', meta: '00:42 · Original' },
-                  { kind: 'NOTE', label: 'Book highlights', meta: '#reading · Linked' },
+                  { kind: 'PHOTO', label: 'Seawall sunrise', meta: '1.4 MB' },
+                  { kind: 'AUDIO', label: 'Voice memo', meta: '00:42' },
+                  { kind: 'NOTE', label: 'Book notes', meta: '#reading' },
                 ].map((asset) => (
                   <div
                     key={asset.label}
-                    className="rounded-lg border border-line bg-surface p-3 space-y-1.5"
+                    className="rounded-lg border border-ink/10 bg-canvas/45 p-3 space-y-1 dark:border-white/10"
                   >
                     <span className="font-mono text-[9.5px] uppercase tracking-wider text-ink-muted">
                       {asset.kind}
@@ -635,25 +615,20 @@ export function HeroInteractivePreview() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-line bg-canvas p-4 space-y-3">
+            <div className="rounded-xl border border-ink/12 bg-canvas/45 backdrop-blur-xs p-4 space-y-3 dark:border-white/12">
               <div className="flex items-center justify-between">
                 <p className="font-mono text-[10.5px] uppercase tracking-widest text-ink-muted">
-                  On This Day · Historical Resurfacing
+                  On This Day
                 </p>
                 <History className="size-3.5 text-ink-muted" aria-hidden="true" />
               </div>
-              <div className="space-y-2.5">
-                <div className="rounded-lg border border-line bg-surface p-3 space-y-1">
-                  <p className="font-mono text-[10.5px] text-ink-muted">2 YEARS AGO · DEC 30</p>
-                  <p className="text-xs font-semibold text-ink">
-                    Moved into the new studio workspace
-                  </p>
-                  <p className="text-xs text-ink-secondary">
-                    Matches your local calendar date—never fabricated, hideable anytime.
-                  </p>
-                </div>
-                <p className="font-mono text-[10.5px] text-ink-muted">
-                  Only actual historical records from your own timeline ever appear here.
+              <div className="rounded-lg border border-ink/10 bg-canvas/45 p-3.5 space-y-1 dark:border-white/10">
+                <p className="font-mono text-[10px] text-ink-muted">2 YEARS AGO · DEC 30</p>
+                <p className="text-sm font-semibold text-ink">
+                  Moved into the new studio workspace
+                </p>
+                <p className="text-xs text-ink-secondary">
+                  Real entries from your timeline. Never fabricated.
                 </p>
               </div>
             </div>

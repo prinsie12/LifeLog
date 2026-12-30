@@ -13,39 +13,39 @@ export interface FaqItem {
 export const WEBSITE_FAQ_ITEMS: readonly FaqItem[] = [
   {
     id: 'without-ai',
-    question: 'Does LIFELOG still work completely if I turn off AI?',
+    question: 'Does LIFELOG work without AI?',
     answer:
-      'Yes. Every core workflow—Living Timeline, Quick Capture (text, photo, voice), LIFE PULSE scheduled reminders, Memory Vault, On This Day, Daily Reflections, Goals, and deterministic Life Insights—works 100% without AI enabled. You can toggle AI assistance on or off anytime in Settings.',
+      'Yes. Timeline, Quick Capture, LIFE PULSE reminders, Memory Vault, Reflections, Goals, and Insights all work 100% with AI turned off.',
   },
   {
     id: 'privacy',
-    question: 'How is my personal history kept private?',
+    question: 'How is my data kept private?',
     answer:
-      'Every user table in PostgreSQL is protected by strict Row Level Security scoped to your authenticated session. Uploaded photos and voice recordings live in a private Supabase Storage bucket accessed only through short-lived signed URLs—never permanent public links. Even our internal Operations Panel enforces a Privacy Firewall that hides all personal entries, reflections, and media.',
+      'Every table enforces PostgreSQL Row Level Security scoped to your account, and photos or voice clips stay in private storage behind short-lived signed URLs.',
   },
   {
     id: 'pulse-delivery',
-    question: 'Do LIFE PULSE reminders fire even when my browser or app is closed?',
+    question: 'Do reminders fire when the browser is closed?',
     answer:
-      'Yes. LIFE PULSE runs on a durable server-side PostgreSQL + pg_cron scheduler and Edge Function worker using atomic FOR UPDATE SKIP LOCKED claiming, idempotent occurrence keys, exponential retries, and timezone-aware Quiet Hours deferral. Notifications deliver via Web Push, Mobile notifications, and in-app sync.',
+      'Yes. LIFE PULSE runs server-side via PostgreSQL pg_cron with retries, Quiet Hours deferral, and Web Push delivery.',
   },
   {
     id: 'voice-and-sounds',
-    question: 'Can I dictate reminders by voice or use my own alert sound?',
+    question: 'Can I use voice dictation or custom alert sounds?',
     answer:
-      'Yes. LIFE PULSE 2.0 supports Voice-to-Reminder dictation alongside built-in offline chimes (Standard Alert, Gentle Chime, Crisp Bell, Pixel Ping) and custom recorded alert audio (up to 30 seconds), with configurable repeat counts (1× to 5× or Loop) and max alert duration (5s–60s).',
+      'Yes. Dictate reminders by voice, pick built-in chimes or record a custom clip (up to 30s), and set exact repeat counts and duration.',
   },
   {
     id: 'ai-grounding',
-    question: 'Will AI ever modify my memories or invent past events?',
+    question: 'Will AI ever edit or invent my memories?',
     answer:
-      'Never. LIFELOG AI services operate server-side with strict grounding contracts—answers cite actual retrieved timeline entries, and proposed actions (like suggested reminders) stay approval-gated until you explicitly review and approve them. Audio transcription also requires explicit user consent.',
+      'Never. AI stays grounded in your real entries and requires explicit approval before creating any reminder or change.',
   },
   {
     id: 'export-delete',
-    question: 'Can I export my data or permanently delete my account?',
+    question: 'Can I export or permanently delete everything?',
     answer:
-      'Yes. You can export your personal data in JSON format or permanently delete your entire account—including timeline entries, reminders, reflections, private media files, and authentication credentials—directly from Settings at any time.',
+      'Yes. Export your full archive as JSON or permanently erase your account and media anytime in Settings.',
   },
 ];
 
@@ -53,7 +53,7 @@ export function WebsiteFaq() {
   const [openId, setOpenId] = React.useState<string | null>(WEBSITE_FAQ_ITEMS[0]?.id ?? null);
 
   return (
-    <div className="divide-y divide-line rounded-xl border border-line bg-surface">
+    <div className="divide-y divide-line border-y border-line bg-transparent">
       {WEBSITE_FAQ_ITEMS.map((item) => {
         const isOpen = openId === item.id;
         return (
@@ -64,7 +64,7 @@ export function WebsiteFaq() {
               aria-controls={`faq-panel-${item.id}`}
               id={`faq-trigger-${item.id}`}
               onClick={() => setOpenId(isOpen ? null : item.id)}
-              className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-muted/50 cursor-pointer"
+              className="flex w-full items-center justify-between gap-4 py-4 text-left transition-colors hover:text-ink cursor-pointer"
             >
               <span className="text-sm font-semibold text-ink">{item.question}</span>
               <ChevronDown
@@ -80,7 +80,7 @@ export function WebsiteFaq() {
                 id={`faq-panel-${item.id}`}
                 role="region"
                 aria-labelledby={`faq-trigger-${item.id}`}
-                className="px-5 pb-4 pt-0.5 text-sm leading-relaxed text-ink-secondary"
+                className="pb-4 text-sm leading-relaxed text-ink-secondary"
               >
                 {item.answer}
               </div>

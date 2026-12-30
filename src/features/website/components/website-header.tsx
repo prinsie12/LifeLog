@@ -30,8 +30,8 @@ export function WebsiteHeader({
   const appLabel = sessionState === 'needsOnboarding' ? 'Continue Setup' : 'Open LIFELOG';
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-line bg-canvas/85 backdrop-blur-md">
-      <div className="flex h-16 w-full items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
+    <header className="sticky top-0 z-40 w-full border-b border-line/80 bg-canvas/70 backdrop-blur-md px-6 sm:px-10 lg:px-16">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4">
         <Link
           href="/"
           aria-label="LIFELOG Home"
@@ -62,7 +62,7 @@ export function WebsiteHeader({
             <>
               <Link
                 href="/login"
-                className="inline-flex h-9 items-center justify-center rounded-md border border-line bg-surface px-3.5 text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-line bg-transparent px-3.5 text-sm font-medium text-ink transition-colors hover:bg-surface-muted/60"
               >
                 Sign In
               </Link>
@@ -130,7 +130,7 @@ export function WebsiteHeader({
       {mobileOpen && (
         <div
           id="website-mobile-menu"
-          className="border-t border-line bg-surface px-5 py-4 sm:px-8 lg:hidden"
+          className="-mx-6 border-t border-line bg-canvas/95 backdrop-blur-md px-6 py-4 sm:-mx-10 sm:px-10 lg:hidden"
         >
           <nav aria-label="Mobile website navigation" className="flex flex-col gap-1">
             {NAV_LINKS.map((item) => (
