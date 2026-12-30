@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassSurface } from '../components/GlassSurface';
 import { OneLineCaptureBar } from '../components/OneLineCaptureBar';
@@ -19,6 +19,8 @@ import {
   getUnfinishedActivities,
 } from '../lib/dates';
 import type { TimelineEntryItem } from '../types/domain';
+
+const LIFELOG_MASCOT = require('../../assets/lifelog-mascot.png');
 
 export function HomeScreen() {
   const {
@@ -82,6 +84,28 @@ export function HomeScreen() {
     .slice(0, 3);
 
   const [rescheduleTarget, setRescheduleTarget] = React.useState<TimelineEntryItem | null>(null);
+  const mascotBob = React.useRef(new Animated.Value(0)).current;
+
+  React.useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(mascotBob, {
+          toValue: -3,
+          duration: 1300,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(mascotBob, {
+          toValue: 0,
+          duration: 1300,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [mascotBob]);
 
   const handleReschedule = (entry: TimelineEntryItem) => {
     setRescheduleTarget(entry);
@@ -103,17 +127,13 @@ export function HomeScreen() {
                 {greeting}, {state.profile.displayName}
               </Text>
             </View>
-            <View
-              style={[
-                styles.scoreRing,
-                { borderColor: palette.lineStrong, backgroundColor: palette.surface },
-              ]}
+            <Animated.View
+              accessible
+              accessibilityLabel="LIFELOG companion character"
+              style={[styles.mascotWrap, { transform: [{ translateY: mascotBob }] }]}
             >
-              <Text style={[styles.scoreVal, { color: palette.ink }]}>
-                {todayActivities.length > 0 ? `${pct}%` : '—'}
-              </Text>
-              <Text style={[styles.scoreSub, { color: palette.inkMuted }]}>FOCUS</Text>
-            </View>
+              <Image source={LIFELOG_MASCOT} style={styles.mascotImg} resizeMode="contain" />
+            </Animated.View>
           </View>
 
           {/* Progress Bar */}
@@ -544,16 +564,16 @@ const styles = StyleSheet.create({
   heroTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   dateText: { fontFamily: MONO_FONT, fontSize: 10, fontWeight: '700', letterSpacing: 1.1 },
   greetingTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginTop: 4 },
-  scoreRing: {
-    width: 56,
-    height: 56,
-    borderRadius: 10,
-    borderWidth: 1,
+  mascotWrap: {
+    width: 82,
+    height: 68,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scoreVal: { fontFamily: MONO_FONT, fontSize: 15, fontWeight: '800' },
-  scoreSub: { fontFamily: MONO_FONT, fontSize: 8.5, fontWeight: '700', letterSpacing: 0.8 },
+  mascotImg: {
+    width: 82,
+    height: 68,
+  },
   progressWrap: { gap: 7 },
   progressTrack: { height: 5, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },

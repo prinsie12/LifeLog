@@ -110,24 +110,32 @@ export function HomeOverview() {
   return (
     <div className="space-y-8">
       {/* Greeting Header & Primary Actions */}
-      <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
-          <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
-            01 — {formattedDate}
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-            {greeting}, {state.profile.displayName}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <Badge variant="neutral" className="font-mono text-[11px]">
-              {timeZone}
-            </Badge>
-            {completionRatio !== null && (
-              <Badge variant="success">
-                Today: {todayCompletedCount}/{todayActivities.length} activities ({completionRatio}
-                %)
+      <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icons/lifelog-mascot.png"
+            alt="LIFELOG companion"
+            className="h-14 w-auto shrink-0 object-contain select-none sm:h-16"
+            draggable={false}
+          />
+          <div className="space-y-1.5">
+            <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+              01 — {formattedDate}
+            </p>
+            <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              {greeting}, {state.profile.displayName}
+            </h1>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <Badge variant="neutral" className="font-mono text-[11px]">
+                {timeZone}
               </Badge>
-            )}
+              {completionRatio !== null && (
+                <Badge variant="success">
+                  Today: {todayCompletedCount}/{todayActivities.length} activities
+                </Badge>
+              )}
+            </div>
           </div>
         </div>
 
