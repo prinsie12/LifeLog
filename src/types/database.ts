@@ -14,6 +14,34 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_audit_logs: {
+        Row: {
+          action: string
+          admin_user_id: string
+          created_at: string
+          id: string
+          metadata: NonNullable<Json>
+          target_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          admin_user_id: string
+          created_at?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          admin_user_id?: string
+          created_at?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          target_user_id?: string | null
+        }
+        Relationships: []
+      }
       ai_embeddings: {
         Row: {
           content_hash: string
@@ -901,6 +929,40 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      system_settings: {
+        Row: {
+          ai_daily_limit_default: number
+          ai_global_enabled: boolean
+          id: string
+          maintenance_mode: boolean
+          signups_enabled: boolean
+          updated_at: string
+          updated_by: string | null
+          voice_reminders_enabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          ai_daily_limit_default?: number
+          ai_global_enabled?: boolean
+          id?: string
+          maintenance_mode?: boolean
+          signups_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          voice_reminders_enabled?: boolean
+        }
+        Update: {
+          ai_daily_limit_default?: number
+          ai_global_enabled?: boolean
+          id?: string
+          maintenance_mode?: boolean
+          signups_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          voice_reminders_enabled?: boolean
+        }
+        Relationships: []
       }
       timeline_entries: {
         Row: {

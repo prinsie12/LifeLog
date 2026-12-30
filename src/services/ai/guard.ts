@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getServerEnv } from '@/lib/env.server';
+import { getSystemSettings } from '@/services/admin/system-settings';
 import { AiServiceError, type AiOperation, type AiTokenUsage } from '@/services/ai/provider';
 import type { Database } from '@/types/database';
 
@@ -33,8 +34,29 @@ export async function assertAiAccess(
   options: AssertAiAccessOptions
 ): Promise<AiAccessContext> {
   const env = getServerEnv();
+  const sysSettings = await getSystemSettings();
+
+  if (!sysSettings.aiGlobalEnabled) {
+    throw new AiServiceError(
+      'AI_DISABLED',
+      'AI intelligence is temporarily paused by the platform administrator. Core LIFELOG features remain fully available.',
+      { httpStatus: 503, retryable: false }
+    );
+  }
+
+  if (options.operation === 'voice_reminder' && !sysSettings.voiceRemindersEnabled) {
+    throw new AiServiceError(
+      'AI_DISABLED',
+      'Voice-to-Reminder transcription is temporarily paused by the platform administrator.',
+      { httpStatus: 503, retryable: false }
+    );
+  }
+
   const dailyLimit =
-    options.dailyLimitOverride ?? env.AI_DAILY_REQUEST_LIMIT ?? DEFAULT_DAILY_AI_LIMIT;
+    options.dailyLimitOverride ??
+    sysSettings.aiDailyLimitDefault ??
+    env.AI_DAILY_REQUEST_LIMIT ??
+    DEFAULT_DAILY_AI_LIMIT;
 
   const [settingsRes, profileRes] = await Promise.all([
     supabase

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { getSupabasePublicConfig } from '@/lib/env';
 import { sanitizeNextPath } from '@/lib/security/routes';
 import { createClient } from '@/lib/supabase/server';
+import { getSystemSettings } from '@/services/admin/system-settings';
 import {
   aiSettingsSchema,
   appearanceSettingsSchema,
@@ -33,7 +34,12 @@ export interface ActionResult {
   ok: boolean;
   message?: string;
   error?: string;
-  code?: 'SUPABASE_NOT_CONFIGURED' | 'VALIDATION_ERROR' | 'EMAIL_NOT_CONFIRMED' | 'AUTH_ERROR';
+  code?:
+    | 'SUPABASE_NOT_CONFIGURED'
+    | 'VALIDATION_ERROR'
+    | 'EMAIL_NOT_CONFIRMED'
+    | 'SIGNUPS_DISABLED'
+    | 'AUTH_ERROR';
   fieldErrors?: Record<string, string[] | undefined>;
 }
 
@@ -66,6 +72,15 @@ export async function signUpAction(rawInput: SignUpInput): Promise<ActionResult>
   const parsed = signUpSchema.safeParse(rawInput);
   if (!parsed.success) {
     return validationErrorResult(parsed.error.flatten().fieldErrors);
+  }
+
+  const sysSettings = await getSystemSettings();
+  if (!sysSettings.signupsEnabled) {
+    return {
+      ok: false,
+      code: 'SIGNUPS_DISABLED',
+      error: 'New account registrations are temporarily paused. Please try again later.',
+    };
   }
 
   const supabase = await createClient();

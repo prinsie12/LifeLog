@@ -20,6 +20,7 @@ const serverEnvSchema = z.object({
   UPSTASH_REDIS_REST_URL: z.url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
   SENTRY_DSN: z.url().optional(),
+  ADMIN_EMAIL_ALLOWLIST: z.string().min(1).optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -48,6 +49,7 @@ export function getServerEnv(source: Record<string, string | undefined> = proces
     UPSTASH_REDIS_REST_URL: emptyToUndefined(source.UPSTASH_REDIS_REST_URL),
     UPSTASH_REDIS_REST_TOKEN: emptyToUndefined(source.UPSTASH_REDIS_REST_TOKEN),
     SENTRY_DSN: emptyToUndefined(source.SENTRY_DSN),
+    ADMIN_EMAIL_ALLOWLIST: emptyToUndefined(source.ADMIN_EMAIL_ALLOWLIST),
   });
 
   if (!parsed.success) {

@@ -7,6 +7,7 @@ export const PROTECTED_PAGE_PREFIXES = [
   '/calendar',
   '/insights',
   '/settings',
+  '/admin',
 ] as const;
 
 export const AUTH_PAGE_PREFIXES = [

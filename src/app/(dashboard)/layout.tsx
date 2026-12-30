@@ -3,6 +3,7 @@ import { ThemeSync } from '@/components/providers/theme-sync';
 import { WorkspaceProvider } from '@/components/providers/workspace-provider';
 import { requireOnboardedContext } from '@/features/auth/server';
 import { getSupabasePublicConfig } from '@/lib/env';
+import { isAdminUser } from '@/lib/security/admin-auth';
 import { isLocalFrontendPreviewAllowed } from '@/lib/supabase/proxy';
 import type { ThemePreference } from '@/types/domain';
 
@@ -50,7 +51,7 @@ export default async function DashboardLayout({
       }}
     >
       <ThemeSync persistedTheme={safeTheme} />
-      <AppShell>{children}</AppShell>
+      <AppShell isAdmin={isAdminUser(user)}>{children}</AppShell>
     </WorkspaceProvider>
   );
 }

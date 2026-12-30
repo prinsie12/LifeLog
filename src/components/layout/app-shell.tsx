@@ -13,6 +13,7 @@ import {
   LogOut,
   Plus,
   Settings,
+  ShieldCheck,
 } from 'lucide-react';
 import { DailyReflectionModal } from '@/components/capture/daily-reflection-modal';
 import { QuickCaptureModal } from '@/components/capture/quick-capture-modal';
@@ -54,9 +55,10 @@ const MOBILE_NAV_ITEMS: readonly NavItem[] = [
 
 interface AppShellProps {
   children: React.ReactNode;
+  isAdmin?: boolean;
 }
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ children, isAdmin = false }: AppShellProps) {
   const pathname = usePathname();
   const { mode, state, openQuickCapture } = useWorkspace();
 
@@ -146,6 +148,15 @@ export function AppShell({ children }: AppShellProps) {
               {state.profile.timezone}
             </p>
           </div>
+          {isAdmin && mode === 'supabase' && (
+            <Link
+              href="/admin"
+              className="inline-flex h-8 w-full items-center gap-2 rounded-md border border-line bg-canvas px-3 text-xs font-medium text-ink hover:bg-surface-muted transition-colors"
+            >
+              <ShieldCheck className="size-3.5" aria-hidden="true" />
+              <span>Admin Ops</span>
+            </Link>
+          )}
           {mode === 'supabase' ? (
             <form action={signOutAction}>
               <Button type="submit" variant="outline" size="sm" className="w-full justify-start">
@@ -191,6 +202,15 @@ export function AppShell({ children }: AppShellProps) {
               <ThemeToggle />
             </div>
             <NotificationCenter />
+            {isAdmin && mode === 'supabase' && (
+              <Link
+                href="/admin"
+                aria-label="Admin Ops"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface text-ink-secondary hover:bg-surface-muted hover:text-ink transition-colors lg:hidden"
+              >
+                <ShieldCheck className="size-4" aria-hidden="true" />
+              </Link>
+            )}
             <Link
               href="/settings"
               aria-label="Settings"
