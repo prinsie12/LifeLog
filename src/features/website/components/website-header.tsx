@@ -30,7 +30,7 @@ export function WebsiteHeader({
   const appLabel = sessionState === 'needsOnboarding' ? 'Continue Setup' : 'Open LIFELOG';
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-line/80 bg-canvas/70 backdrop-blur-md px-6 sm:px-10 lg:px-16">
+    <header className="sticky top-0 z-40 w-full bg-transparent px-6 sm:px-10 lg:px-16">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4">
         <Link
           href="/"
@@ -79,7 +79,7 @@ export function WebsiteHeader({
               {isAdmin && (
                 <Link
                   href="/admin"
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-line bg-transparent px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-muted/60"
                 >
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
                   <span>Admin Ops</span>
@@ -97,7 +97,7 @@ export function WebsiteHeader({
                   type="submit"
                   aria-label="Sign out"
                   title="Sign out"
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink cursor-pointer"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-line bg-transparent px-3 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-muted/60 hover:text-ink cursor-pointer"
                 >
                   <LogOut className="size-3.5" aria-hidden="true" />
                   <span>Sign Out</span>
@@ -116,7 +116,7 @@ export function WebsiteHeader({
             aria-expanded={mobileOpen}
             aria-controls="website-mobile-menu"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex size-9 items-center justify-center rounded-md border border-line bg-surface text-ink hover:bg-surface-muted cursor-pointer"
+            className="inline-flex size-9 items-center justify-center rounded-md border border-line bg-transparent text-ink hover:bg-surface-muted/60 cursor-pointer"
           >
             {mobileOpen ? (
               <X className="size-4" aria-hidden="true" />

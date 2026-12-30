@@ -94,7 +94,7 @@ export function AdminShell({
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/95 backdrop-blur-xs px-4 py-3 lg:px-8">
+        <header className="sticky top-0 z-20 flex items-center justify-between bg-transparent px-4 py-3 lg:px-8">
           <div className="flex items-center gap-2.5 lg:hidden">
             <Link href="/admin" className="flex items-center gap-2">
               <LifelogMark className="size-7" />

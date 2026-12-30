@@ -541,6 +541,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 10,
+    backgroundColor: 'transparent',
   },
   brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandLogoImg: {
