@@ -292,9 +292,9 @@ export function HeroInteractivePreview() {
   const pixelGrid = PIXEL_FRAMES[pixelFrame]!;
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-ink/15 bg-canvas/55 backdrop-blur-md dark:border-white/15 dark:bg-canvas/45">
+    <div className="w-full overflow-hidden rounded-2xl border border-ink/15 bg-canvas/80 backdrop-blur-xl dark:border-white/15 dark:bg-canvas/75">
       {/* Transparent Top Tab Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 bg-canvas/35 px-4 py-3 sm:px-6 dark:border-white/10">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 bg-canvas/55 px-4 py-3 sm:px-6 dark:border-white/10">
         <div
           role="tablist"
           aria-label="Interactive product preview"
@@ -325,7 +325,7 @@ export function HeroInteractivePreview() {
           })}
         </div>
 
-        <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+        <span className="font-mono text-[10px] uppercase tracking-widest text-ink/70">
           Interactive Preview · Example Data
         </span>
       </div>
@@ -362,14 +362,14 @@ export function HeroInteractivePreview() {
               </div>
             </div>
 
-            <div className="divide-y divide-ink/10 rounded-xl border border-ink/12 bg-canvas/45 backdrop-blur-xs dark:divide-white/10 dark:border-white/12">
+            <div className="divide-y divide-ink/10 rounded-xl border border-ink/12 bg-canvas/70 backdrop-blur-xs dark:divide-white/10 dark:border-white/12">
               {TIMELINE_SAMPLE[timelineRange].map((item) => (
                 <div
                   key={`${timelineRange}-${item.title}`}
                   className="grid gap-3 px-4 py-3.5 sm:grid-cols-[112px_1fr_auto] sm:items-center"
                 >
                   <div>
-                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-ink-muted">
+                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-ink/65">
                       {item.horizon}
                     </span>
                     <p className="font-mono text-xs font-semibold text-ink">{item.time}</p>
@@ -377,11 +377,11 @@ export function HeroInteractivePreview() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-ink">{item.title}</p>
-                      <span className="rounded border border-ink/12 px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-secondary dark:border-white/12">
+                      <span className="rounded border border-ink/15 px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink/80 dark:border-white/15">
                         {item.type}
                       </span>
                     </div>
-                    <p className="text-xs text-ink-secondary">{item.detail}</p>
+                    <p className="text-xs text-ink/75">{item.detail}</p>
                   </div>
                   <span className="inline-flex w-fit items-center gap-1 rounded-full border border-ink/15 px-2.5 py-0.5 font-mono text-[10.5px] text-ink dark:border-white/15">
                     {item.status === 'Completed' && <Check className="size-3" aria-hidden="true" />}
@@ -423,13 +423,13 @@ export function HeroInteractivePreview() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-ink/12 bg-canvas/45 backdrop-blur-xs p-4 space-y-4 dark:border-white/12">
-              <div className="flex items-center gap-3 rounded-lg border border-ink/12 bg-canvas/55 px-3.5 py-2.5 dark:border-white/12">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted shrink-0">
+            <div className="rounded-xl border border-ink/12 bg-canvas/70 backdrop-blur-xs p-4 space-y-4 dark:border-white/12">
+              <div className="flex items-center gap-3 rounded-lg border border-ink/12 bg-canvas/80 px-3.5 py-2.5 dark:border-white/12">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-ink/65 shrink-0">
                   Capture
                 </span>
                 <p className="flex-1 text-sm font-medium text-ink">{activeCapture.input}</p>
-                <div className="hidden items-center gap-2 text-ink-muted sm:flex">
+                <div className="hidden items-center gap-2 text-ink/65 sm:flex">
                   <FileText className="size-3.5" aria-hidden="true" />
                   <Camera className="size-3.5" aria-hidden="true" />
                   <Mic className="size-3.5" aria-hidden="true" />
@@ -437,24 +437,24 @@ export function HeroInteractivePreview() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-ink/10 bg-canvas/35 p-3 dark:border-white/10">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                <div className="rounded-lg border border-ink/10 bg-canvas/60 p-3 dark:border-white/10">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-ink/65">
                     Intent
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-ink">
                     {activeCapture.detectedType}
                   </p>
                 </div>
-                <div className="rounded-lg border border-ink/10 bg-canvas/35 p-3 dark:border-white/10">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                <div className="rounded-lg border border-ink/10 bg-canvas/60 p-3 dark:border-white/10">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-ink/65">
                     Timing
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-ink">
                     {activeCapture.detectedDate}
                   </p>
                 </div>
-                <div className="rounded-lg border border-ink/10 bg-canvas/35 p-3 dark:border-white/10">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                <div className="rounded-lg border border-ink/10 bg-canvas/60 p-3 dark:border-white/10">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-ink/65">
                     Tags
                   </p>
                   <p className="mt-0.5 font-mono text-xs font-semibold text-ink">
@@ -474,9 +474,9 @@ export function HeroInteractivePreview() {
             className="grid gap-6 lg:grid-cols-[1.25fr_1fr] lg:items-center"
           >
             {/* Pixel-Matrix Alert Preview */}
-            <div className="rounded-xl border border-ink/15 bg-canvas/55 backdrop-blur-xs p-5 space-y-4 dark:border-white/15">
+            <div className="rounded-xl border border-ink/15 bg-canvas/75 backdrop-blur-xs p-5 space-y-4 dark:border-white/15">
               <div className="flex items-center gap-4">
-                <div className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-ink/15 bg-canvas/60 text-ink dark:border-white/15">
+                <div className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-ink/15 bg-canvas/80 text-ink dark:border-white/15">
                   <svg
                     viewBox="0 0 43 43"
                     className="size-10"
@@ -585,12 +585,12 @@ export function HeroInteractivePreview() {
             aria-labelledby="preview-tab-vault"
             className="grid gap-4 lg:grid-cols-2"
           >
-            <div className="rounded-xl border border-ink/12 bg-canvas/45 backdrop-blur-xs p-4 space-y-3 dark:border-white/12">
+            <div className="rounded-xl border border-ink/12 bg-canvas/70 backdrop-blur-xs p-4 space-y-3 dark:border-white/12">
               <div className="flex items-center justify-between">
-                <p className="font-mono text-[10.5px] uppercase tracking-widest text-ink-muted">
+                <p className="font-mono text-[10.5px] uppercase tracking-widest text-ink/70">
                   Memory Vault
                 </p>
-                <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-ink-secondary">
+                <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-ink/80">
                   <Lock className="size-3" aria-hidden="true" />
                   Signed URLs Only
                 </span>
@@ -603,31 +603,31 @@ export function HeroInteractivePreview() {
                 ].map((asset) => (
                   <div
                     key={asset.label}
-                    className="rounded-lg border border-ink/10 bg-canvas/45 p-3 space-y-1 dark:border-white/10"
+                    className="rounded-lg border border-ink/10 bg-canvas/70 p-3 space-y-1 dark:border-white/10"
                   >
-                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-ink-muted">
+                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-ink/65">
                       {asset.kind}
                     </span>
                     <p className="text-xs font-semibold text-ink">{asset.label}</p>
-                    <p className="font-mono text-[10px] text-ink-secondary">{asset.meta}</p>
+                    <p className="font-mono text-[10px] text-ink/75">{asset.meta}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="rounded-xl border border-ink/12 bg-canvas/45 backdrop-blur-xs p-4 space-y-3 dark:border-white/12">
+            <div className="rounded-xl border border-ink/12 bg-canvas/70 backdrop-blur-xs p-4 space-y-3 dark:border-white/12">
               <div className="flex items-center justify-between">
-                <p className="font-mono text-[10.5px] uppercase tracking-widest text-ink-muted">
+                <p className="font-mono text-[10.5px] uppercase tracking-widest text-ink/70">
                   On This Day
                 </p>
-                <History className="size-3.5 text-ink-muted" aria-hidden="true" />
+                <History className="size-3.5 text-ink/65" aria-hidden="true" />
               </div>
-              <div className="rounded-lg border border-ink/10 bg-canvas/45 p-3.5 space-y-1 dark:border-white/10">
-                <p className="font-mono text-[10px] text-ink-muted">2 YEARS AGO · DEC 30</p>
+              <div className="rounded-lg border border-ink/10 bg-canvas/70 p-3.5 space-y-1 dark:border-white/10">
+                <p className="font-mono text-[10px] text-ink/65">2 YEARS AGO · DEC 30</p>
                 <p className="text-sm font-semibold text-ink">
                   Moved into the new studio workspace
                 </p>
-                <p className="text-xs text-ink-secondary">
+                <p className="text-xs text-ink/75">
                   Real entries from your timeline. Never fabricated.
                 </p>
               </div>

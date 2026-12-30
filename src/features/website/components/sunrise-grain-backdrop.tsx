@@ -39,16 +39,16 @@ export function SunriseGrainBackdrop({
         className="absolute inset-0 block dark:hidden"
         style={{
           background: isHero
-            ? 'radial-gradient(92% 76% at 50% 104%, #FBF7EC 0%, #E7F0FF 24%, #5B8FF9 46%, #245FE3 61%, rgba(199, 219, 255, 0.45) 78%, rgba(238, 244, 255, 0) 94%)'
-            : 'radial-gradient(88% 125% at 50% 118%, #FBF7EC 0%, #D9E8FF 24%, #4580F5 48%, #1E55D6 66%, rgba(199, 219, 255, 0.35) 84%, rgba(238, 244, 255, 0) 100%)',
+            ? 'radial-gradient(92% 68% at 50% 106%, #FDF9EE 0%, #E7F0FF 22%, #5B8FF9 44%, #1F5AE0 60%, rgba(199, 219, 255, 0.4) 76%, rgba(238, 244, 255, 0) 90%)'
+            : 'radial-gradient(92% 118% at 50% 114%, #FDF9EE 0%, #D9E8FF 18%, #3A76F2 42%, #194FD4 68%, #1644BA 84%, #DCE8FF 100%)',
         }}
       />
       <div
         className="absolute inset-0 hidden dark:block"
         style={{
           background: isHero
-            ? 'radial-gradient(92% 78% at 50% 105%, rgba(246, 240, 224, 0.24) 0%, rgba(92, 148, 255, 0.42) 26%, rgba(26, 78, 204, 0.56) 52%, rgba(13, 30, 74, 0.45) 76%, rgba(7, 12, 24, 0) 95%)'
-            : 'radial-gradient(88% 125% at 50% 118%, rgba(246, 240, 224, 0.22) 0%, rgba(78, 136, 255, 0.4) 28%, rgba(21, 68, 184, 0.54) 56%, rgba(11, 24, 58, 0.4) 80%, rgba(7, 12, 24, 0) 100%)',
+            ? 'radial-gradient(92% 70% at 50% 106%, rgba(246, 240, 224, 0.22) 0%, rgba(92, 148, 255, 0.4) 24%, rgba(26, 78, 204, 0.54) 50%, rgba(13, 30, 74, 0.42) 74%, rgba(7, 12, 24, 0) 92%)'
+            : 'radial-gradient(92% 118% at 50% 114%, rgba(246, 240, 224, 0.24) 0%, rgba(78, 136, 255, 0.44) 24%, rgba(21, 68, 184, 0.68) 58%, rgba(11, 24, 58, 0.85) 86%, #070C18 100%)',
         }}
       />
 
@@ -115,9 +115,9 @@ export function SunriseGrainBackdrop({
         {/* Light mode stippled dome */}
         <ellipse
           cx="600"
-          cy={isHero ? 740 : 775}
-          rx={isHero ? 650 : 610}
-          ry={isHero ? 500 : 510}
+          cy={isHero ? 790 : 690}
+          rx={isHero ? 650 : 690}
+          ry={isHero ? 485 : 590}
           fill={`url(#${lightGradId})`}
           filter={`url(#${stippleId})`}
           className="block dark:hidden"
@@ -126,9 +126,9 @@ export function SunriseGrainBackdrop({
         {/* Dark mode stippled dome */}
         <ellipse
           cx="600"
-          cy={isHero ? 740 : 775}
-          rx={isHero ? 650 : 610}
-          ry={isHero ? 500 : 510}
+          cy={isHero ? 790 : 690}
+          rx={isHero ? 650 : 690}
+          ry={isHero ? 485 : 590}
           fill={`url(#${darkGradId})`}
           filter={`url(#${stippleId})`}
           className="hidden dark:block"
@@ -144,27 +144,25 @@ export function SunriseGrainBackdrop({
         />
       </svg>
 
-      {/* Crisp top readability veil so typography stays effortless to read */}
-      <div
-        className={cn(
-          'absolute inset-x-0 top-0 block dark:hidden',
-          isHero ? 'h-56' : 'h-40'
-        )}
-        style={{
-          background:
-            'linear-gradient(to bottom, rgba(238, 244, 255, 0.88) 0%, rgba(238, 244, 255, 0.48) 55%, rgba(238, 244, 255, 0) 100%)',
-        }}
-      />
-      <div
-        className={cn(
-          'absolute inset-x-0 top-0 hidden dark:block',
-          isHero ? 'h-56' : 'h-40'
-        )}
-        style={{
-          background:
-            'linear-gradient(to bottom, rgba(7, 12, 24, 0.9) 0%, rgba(7, 12, 24, 0.48) 55%, rgba(7, 12, 24, 0) 100%)',
-        }}
-      />
+      {/* Crisp top readability veil for Hero headline (CTA uses pure white typography directly over cobalt) */}
+      {isHero && (
+        <div
+          className="absolute inset-x-0 top-0 h-72 block dark:hidden"
+          style={{
+            background:
+              'linear-gradient(to bottom, rgba(238, 244, 255, 0.94) 0%, rgba(238, 244, 255, 0.65) 55%, rgba(238, 244, 255, 0) 100%)',
+          }}
+        />
+      )}
+      {isHero && (
+        <div
+          className="absolute inset-x-0 top-0 h-72 hidden dark:block"
+          style={{
+            background:
+              'linear-gradient(to bottom, rgba(7, 12, 24, 0.95) 0%, rgba(7, 12, 24, 0.65) 55%, rgba(7, 12, 24, 0) 100%)',
+          }}
+        />
+      )}
     </div>
   );
 }

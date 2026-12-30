@@ -160,7 +160,7 @@ export function LandingPageView({
 
           <div className="relative z-10 space-y-12 lg:space-y-16">
             <div className="mx-auto flex max-w-3xl flex-col items-center text-center space-y-6">
-              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-secondary">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-ink/75">
                 Personal Timeline · Web PWA &amp; Mobile
               </p>
 
@@ -168,7 +168,7 @@ export function LandingPageView({
                 Your Life, Remembered.
               </h1>
 
-              <p className="max-w-xl text-base leading-relaxed text-ink-secondary sm:text-lg">
+              <p className="max-w-xl text-base leading-relaxed text-ink/80 sm:text-lg">
                 Memories, daily plans, and dependable cloud reminders—united in one private
                 timeline.
               </p>
@@ -459,25 +459,35 @@ export function LandingPageView({
           </div>
         </section>
 
-        {/* 7. CLOSING CTA — OPEN CENTERED TYPOGRAPHY ON GRAINY BLUE & CREAM SUNRISE */}
+        {/* 7. CLOSING CTA — HIGH-CONTRAST WHITE TYPOGRAPHY ON GRAINY BLUE & CREAM SUNRISE */}
         <section className="relative w-full overflow-hidden px-6 py-24 sm:px-10 sm:py-32 lg:px-16 lg:py-36">
           <SunriseGrainBackdrop variant="cta" />
 
+          {/* Subtle dark-blue contrast glaze over the middle band so pure white typography always pops */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(75% 70% at 50% 48%, rgba(11, 34, 98, 0.42) 0%, rgba(11, 34, 98, 0.14) 65%, rgba(11, 34, 98, 0) 100%)',
+            }}
+          />
+
           <div className="relative z-10 mx-auto flex max-w-2xl flex-col items-center text-center space-y-6">
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-secondary">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-white/85">
               Less, but better
             </p>
-            <h2 className="text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
+            <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl">
               Start your timeline today.
             </h2>
-            <p className="max-w-md text-sm leading-relaxed text-ink-secondary sm:text-base">
+            <p className="max-w-md text-sm font-medium leading-relaxed text-white/90 sm:text-base">
               Everything you need to remember what matters. Nothing more.
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 href={primaryHref}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-6 text-sm font-semibold text-[#0B1736] transition-colors hover:bg-white/90"
               >
                 <span>{primaryLabel}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -485,7 +495,7 @@ export function LandingPageView({
               {sessionState === 'signedOut' && (
                 <Link
                   href="/login"
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-ink/20 bg-canvas/55 backdrop-blur-sm px-6 text-sm font-medium text-ink transition-colors hover:bg-canvas/85 dark:border-white/20"
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-white/40 bg-white/15 backdrop-blur-sm px-6 text-sm font-semibold text-white transition-colors hover:bg-white/25"
                 >
                   Sign In
                 </Link>
