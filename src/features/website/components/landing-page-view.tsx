@@ -26,6 +26,7 @@ import {
   WebsiteHeader,
   type WebsiteSessionState,
 } from '@/features/website/components/website-header';
+import { WebsiteSideRails } from '@/features/website/components/website-side-rails';
 
 const CORE_PILLARS = [
   {
@@ -141,7 +142,8 @@ export function LandingPageView({
     <div className="min-h-dvh w-full bg-canvas text-ink flex flex-col">
       <WebsiteHeader sessionState={sessionState} isAdmin={isAdmin} />
 
-      <main className="w-full flex-1">
+      <main className="relative w-full flex-1">
+        <WebsiteSideRails />
         {supabaseMissingNotice && (
           <div className="w-full border-b border-status-warning-border bg-status-warning-bg px-6 py-3 text-xs text-status-warning sm:px-10 lg:px-16">
             <div className="flex items-center gap-2.5">

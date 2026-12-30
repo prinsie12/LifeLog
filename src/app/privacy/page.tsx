@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { WebsiteFooter } from '@/features/website/components/website-footer';
 import { WebsiteHeader } from '@/features/website/components/website-header';
+import { WebsiteSideRails } from '@/features/website/components/website-side-rails';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy & Data Processing Disclosure',
@@ -63,8 +64,9 @@ export default function PrivacyPolicyPage() {
     <div className="min-h-dvh w-full bg-canvas text-ink flex flex-col">
       <WebsiteHeader />
 
-      <main className="w-full flex-1 px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
-        <div className="space-y-10">
+      <main className="relative w-full flex-1 px-6 py-12 sm:px-10 lg:px-16 lg:py-16">
+        <WebsiteSideRails />
+        <div className="relative z-10 mx-auto w-full max-w-6xl space-y-10">
           <div className="space-y-4 border-b border-line pb-8">
             <Link
               href="/"

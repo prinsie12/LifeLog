@@ -79,3 +79,55 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Architectural diagonal-hatch + micro-grid + dot side rail pattern (Light & Dark adaptive) */
+.lifelog-side-pattern {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(10, 10, 10, 0.018);
+  --side-dot-sm: rgba(10, 10, 10, 0.07);
+  --side-grid: rgba(10, 10, 10, 0.04);
+  --side-stripe: rgba(10, 10, 10, 0.038);
+  --side-dot-lg: rgba(10, 10, 10, 0.09);
+  background-image:
+    radial-gradient(circle at 50% 50%, var(--side-dot-sm) 1px, transparent 0),
+    linear-gradient(var(--side-grid) 1px, transparent 0),
+    linear-gradient(90deg, var(--side-grid) 1px, transparent 0);
+  background-size:
+    40px 40px,
+    20px 20px,
+    20px 20px;
+}
+
+.dark .lifelog-side-pattern {
+  background-color: rgba(18, 18, 18, 0.55);
+  --side-dot-sm: rgba(255, 255, 255, 0.05);
+  --side-grid: rgba(255, 255, 255, 0.03);
+  --side-stripe: rgba(255, 255, 255, 0.03);
+  --side-dot-lg: rgba(255, 255, 255, 0.07);
+}
+
+.lifelog-side-pattern::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 10px,
+    var(--side-stripe) 10px,
+    var(--side-stripe) 20px
+  );
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.lifelog-side-pattern::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, var(--side-dot-lg) 1px, transparent 1px);
+  background-size: 60px 60px;
+  opacity: 0.65;
+  pointer-events: none;
+}
