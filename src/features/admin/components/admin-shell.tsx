@@ -93,7 +93,7 @@ export function AdminShell({
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col lg:pl-64">
+      <div className="flex-1 min-w-0 flex flex-col lg:pl-64">
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/95 backdrop-blur-xs px-4 py-3 lg:px-8">
           <div className="flex items-center gap-2.5 lg:hidden">
             <Link href="/admin" className="flex items-center gap-2">
@@ -145,9 +145,7 @@ export function AdminShell({
           })}
         </nav>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
-        </main>
+        <main className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>
   );

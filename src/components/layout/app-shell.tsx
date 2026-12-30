@@ -177,7 +177,7 @@ export function AppShell({ children, isAdmin = false }: AppShellProps) {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col lg:pl-64">
+      <div className="flex-1 min-w-0 flex flex-col lg:pl-64">
         {/* Top utility bar (Desktop + Compact Mobile Header) */}
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/95 backdrop-blur-xs px-4 py-3 lg:px-8">
           <div className="flex items-center gap-2.5 lg:hidden">
@@ -221,7 +221,7 @@ export function AppShell({ children, isAdmin = false }: AppShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-12">
+        <main className="w-full flex-1 px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-12">
           {children}
         </main>
       </div>
