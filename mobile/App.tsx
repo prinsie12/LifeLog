@@ -175,7 +175,7 @@ function LifelogShell() {
 
       <SafeAreaView style={styles.safe} edges={['top']}>
         {/* Calm, Borderless Top Bar (2 controls only) */}
-        <View style={[styles.topHeader, { borderBottomColor: palette.line }]}>
+        <View style={styles.topHeader}>
           {isSecondaryScreen ? (
             <Pressable
               onPress={() => setActiveTab(lastPrimaryTabRef.current)}
@@ -281,7 +281,6 @@ function LifelogShell() {
             styles.floatingDockClip,
             {
               backgroundColor: palette.glassNavFill,
-              borderColor: palette.lineStrong,
             },
           ]}
         >
@@ -542,7 +541,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandLogoImg: {
@@ -588,7 +586,7 @@ const styles = StyleSheet.create({
   },
   floatingDockClip: {
     borderRadius: 28,
-    borderWidth: 1,
+    borderWidth: 0,
     overflow: 'hidden',
   },
   dockRow: {

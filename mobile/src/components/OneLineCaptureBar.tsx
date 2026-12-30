@@ -91,12 +91,7 @@ export function OneLineCaptureBar() {
   };
 
   return (
-    <View
-      style={[
-        styles.wrapper,
-        { backgroundColor: palette.surface, borderColor: palette.line },
-      ]}
-    >
+    <View style={[styles.wrapper, { backgroundColor: palette.surface }]}>
       <View style={styles.inputRow}>
         <Ionicons name="create-outline" size={16} color={palette.inkMuted} />
         <TextInput
@@ -178,8 +173,8 @@ export function OneLineCaptureBar() {
 
 const styles = StyleSheet.create({
   wrapper: {
-    borderWidth: 1,
-    borderRadius: 14,
+    borderWidth: 0,
+    borderRadius: 16,
     overflow: 'hidden',
   },
   inputRow: {

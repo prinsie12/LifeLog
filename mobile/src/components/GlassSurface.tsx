@@ -14,14 +14,13 @@ interface GlassSurfaceProps {
 }
 
 /**
- * Clean, flat frosted glass surface with crisp hairline border and zero
- * shadows, elevations, or Android BlurView self-blur halos around buttons.
+ * Pure white (light) / elevated dark (dark) borderless card container with zero
+ * outlines or drop shadows. Stands out cleanly against the soft canvas backdrop.
  */
 export function GlassSurface({
   palette,
-  radius = 12,
+  radius = 16,
   strong = false,
-  borderColor,
   style,
   contentStyle,
   children,
@@ -32,7 +31,6 @@ export function GlassSurface({
         styles.shell,
         {
           borderRadius: radius,
-          borderColor: borderColor ?? palette.line,
           backgroundColor: strong ? palette.glassStrongFill : palette.glassFill,
         },
         style,
@@ -46,7 +44,7 @@ export function GlassSurface({
 const styles = StyleSheet.create({
   shell: {
     overflow: 'hidden',
-    borderWidth: 1,
+    borderWidth: 0,
   },
   innerContent: {
     position: 'relative',

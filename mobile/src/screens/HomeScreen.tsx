@@ -164,8 +164,7 @@ export function HomeScreen() {
               style={[
                 styles.nextUpBox,
                 {
-                  backgroundColor: palette.surface,
-                  borderColor: palette.line,
+                  backgroundColor: palette.surfaceMuted,
                 },
               ]}
             >
@@ -259,7 +258,7 @@ export function HomeScreen() {
               onPress={openReflection}
               style={[
                 styles.heroSecondaryBtn,
-                { borderColor: palette.line, backgroundColor: palette.surface },
+                { backgroundColor: palette.surfaceMuted },
               ]}
             >
               <Ionicons name="book-outline" size={15} color={palette.ink} />
@@ -579,8 +578,8 @@ const styles = StyleSheet.create({
   progressFill: { height: '100%', borderRadius: 3 },
   momentumText: { fontSize: 12, fontWeight: '500' },
   nextUpBox: {
-    borderWidth: 1,
-    borderRadius: 10,
+    borderWidth: 0,
+    borderRadius: 12,
     padding: 12,
     gap: 6,
   },
@@ -619,7 +618,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderWidth: 1,
+    borderWidth: 0,
     borderRadius: 8,
     paddingHorizontal: 15,
     paddingVertical: 11,
