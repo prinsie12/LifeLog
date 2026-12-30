@@ -25,6 +25,19 @@ export const metadata: Metadata = {
     'Private, AI-powered personal timeline and life management system connecting your past, present, and future.',
   applicationName: 'LIFELOG',
   manifest: '/manifest.webmanifest',
+  openGraph: {
+    type: 'website',
+    siteName: 'LIFELOG',
+    title: 'LIFELOG — Your Life, Remembered.',
+    description:
+      'Private chronological timeline uniting personal memories, daily activities, durable LIFE PULSE reminders, and optional grounded AI.',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'LIFELOG — Your Life, Remembered.',
+    description:
+      'Private chronological timeline uniting personal memories, daily activities, durable LIFE PULSE reminders, and optional grounded AI.',
+  },
   icons: {
     icon: [
       { url: '/icons/favicon.png', sizes: '64x64', type: 'image/png' },
