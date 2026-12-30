@@ -115,7 +115,7 @@ export function AdminShell({
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               App
             </Link>
-            <ThemeToggle />
+            <ThemeToggle compact />
           </div>
         </header>
 

@@ -13,13 +13,31 @@ const THEME_OPTIONS = [
 
 const emptySubscribe = () => () => {};
 
-export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const mounted = React.useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
+
+  if (compact) {
+    const isDark = mounted ? resolvedTheme === 'dark' : false;
+    const nextTheme = isDark ? 'light' : 'dark';
+
+    return (
+      <button
+        type="button"
+        onClick={() => setTheme(nextTheme)}
+        aria-label={mounted ? `Switch to ${nextTheme} mode` : 'Toggle color theme'}
+        title={mounted ? `Switch to ${nextTheme} mode` : 'Toggle color theme'}
+        className="inline-flex size-9 items-center justify-center rounded-md border border-line bg-transparent text-ink-secondary transition-colors hover:bg-surface-muted/70 hover:text-ink cursor-pointer"
+      >
+        <Moon className="size-4 block dark:hidden" aria-hidden="true" />
+        <Sun className="size-4 hidden dark:block" aria-hidden="true" />
+      </button>
+    );
+  }
 
   return (
     <div

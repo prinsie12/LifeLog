@@ -199,7 +199,7 @@ export function AppShell({ children, isAdmin = false }: AppShellProps) {
 
           <div className="flex items-center gap-2">
             <div className="hidden sm:block">
-              <ThemeToggle />
+              <ThemeToggle compact />
             </div>
             <NotificationCenter />
             {isAdmin && mode === 'supabase' && (

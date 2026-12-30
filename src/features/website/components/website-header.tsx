@@ -56,7 +56,7 @@ export function WebsiteHeader({
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
-          <ThemeToggle />
+          <ThemeToggle compact />
 
           {sessionState === 'signedOut' ? (
             <>
@@ -109,7 +109,7 @@ export function WebsiteHeader({
 
         {/* Mobile Controls */}
         <div className="flex items-center gap-2 lg:hidden">
-          <ThemeToggle />
+          <ThemeToggle compact />
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}

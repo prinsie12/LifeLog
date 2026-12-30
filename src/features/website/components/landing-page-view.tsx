@@ -154,8 +154,8 @@ export function LandingPageView({
           </div>
         )}
 
-        {/* 1. HERO + TRANSPARENT INTERACTIVE STAGE */}
-        <section className="relative w-full overflow-hidden border-b border-line px-6 py-16 sm:px-10 sm:py-24 lg:px-16 lg:py-28">
+        {/* 1. HERO + TRANSPARENT INTERACTIVE STAGE (feathered seamlessly into next section) */}
+        <section className="relative w-full overflow-hidden px-6 pb-20 pt-16 sm:px-10 sm:pb-28 sm:pt-24 lg:px-16 lg:pb-32 lg:pt-28">
           <SunriseGrainBackdrop variant="hero" />
 
           <div className="relative z-10 space-y-12 lg:space-y-16">
@@ -208,12 +208,16 @@ export function LandingPageView({
           </div>
         </section>
 
-        {/* 2. CORE PILLARS — OPEN TRANSPARENT HAIRLINE GRID */}
-        <section
-          id="features"
-          aria-labelledby="features-heading"
-          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
-        >
+        {/* CONTINUOUS MIDDLE FLOW WITH SOFT BLUE ATMOSPHERE WEAVING THROUGH SECTIONS */}
+        <div className="relative w-full">
+          <SunriseGrainBackdrop variant="ambient" />
+
+          {/* 2. CORE PILLARS — OPEN TRANSPARENT HAIRLINE GRID */}
+          <section
+            id="features"
+            aria-labelledby="features-heading"
+            className="relative z-10 w-full px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
+          >
           <div className="mx-auto w-full max-w-6xl space-y-12">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div className="space-y-2">
@@ -256,7 +260,7 @@ export function LandingPageView({
         <section
           id="life-pulse"
           aria-labelledby="pulse-heading"
-          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
+          className="relative z-10 w-full border-t border-line/60 px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
         >
           <div className="mx-auto grid w-full max-w-6xl gap-12 lg:grid-cols-2 lg:items-center">
             <div className="space-y-4">
@@ -294,7 +298,7 @@ export function LandingPageView({
         <section
           id="platforms"
           aria-labelledby="platforms-heading"
-          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
+          className="relative z-10 w-full border-t border-line/60 px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
         >
           <div className="mx-auto w-full max-w-6xl space-y-12">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -395,7 +399,7 @@ export function LandingPageView({
         <section
           id="privacy"
           aria-labelledby="privacy-heading"
-          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
+          className="relative z-10 w-full border-t border-line/60 px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
         >
           <div className="mx-auto w-full max-w-6xl space-y-12">
             <div className="mx-auto max-w-2xl text-center space-y-3">
@@ -436,11 +440,11 @@ export function LandingPageView({
           </div>
         </section>
 
-        {/* 6. FAQ — CLEAN 40/60 SPLIT */}
+        {/* 6. FAQ — CLEAN 40/60 SPLIT (no hard bottom cut before CTA aura) */}
         <section
           id="faq"
           aria-labelledby="faq-heading"
-          className="w-full border-b border-line px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
+          className="relative z-10 w-full border-t border-line/60 px-6 pb-12 pt-20 sm:px-10 lg:px-16 lg:pb-16 lg:pt-28"
         >
           <div className="mx-auto grid w-full max-w-6xl gap-10 lg:grid-cols-[0.7fr_1.3fr] lg:items-start">
             <div className="space-y-2">
@@ -458,18 +462,19 @@ export function LandingPageView({
             <WebsiteFaq />
           </div>
         </section>
+        </div>
 
-        {/* 7. CLOSING CTA — HIGH-CONTRAST WHITE TYPOGRAPHY ON GRAINY BLUE & CREAM SUNRISE */}
-        <section className="relative w-full overflow-hidden px-6 py-24 sm:px-10 sm:py-32 lg:px-16 lg:py-36">
+        {/* 7. CLOSING CTA — SEAMLESSLY BLENDED GRAINY BLUE & CREAM SUNRISE */}
+        <section className="relative w-full overflow-hidden px-6 py-28 sm:px-10 sm:py-36 lg:px-16 lg:py-40">
           <SunriseGrainBackdrop variant="cta" />
 
-          {/* Subtle dark-blue contrast glaze over the middle band so pure white typography always pops */}
+          {/* Soft centered contrast glaze directly behind white CTA typography */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(75% 70% at 50% 48%, rgba(11, 34, 98, 0.42) 0%, rgba(11, 34, 98, 0.14) 65%, rgba(11, 34, 98, 0) 100%)',
+                'radial-gradient(58% 58% at 50% 50%, rgba(14, 42, 118, 0.56) 0%, rgba(14, 42, 118, 0.24) 55%, rgba(14, 42, 118, 0) 82%)',
             }}
           />
 

@@ -6,6 +6,7 @@ const setThemeMock = vi.fn();
 vi.mock('next-themes', () => ({
   useTheme: () => ({
     theme: 'dark',
+    resolvedTheme: 'dark',
     setTheme: setThemeMock,
   }),
 }));
@@ -28,6 +29,15 @@ describe('ThemeToggle', () => {
     expect(systemButton).toHaveAttribute('aria-pressed', 'false');
 
     fireEvent.click(lightButton);
+    expect(setThemeMock).toHaveBeenCalledWith('light');
+  });
+
+  it('renders a simplified single-button dark/light toggle in compact mode', () => {
+    setThemeMock.mockClear();
+    render(<ThemeToggle compact />);
+
+    const btn = screen.getByRole('button', { name: /switch to light mode/i });
+    fireEvent.click(btn);
     expect(setThemeMock).toHaveBeenCalledWith('light');
   });
 });

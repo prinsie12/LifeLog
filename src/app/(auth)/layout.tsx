@@ -90,7 +90,7 @@ export default function AuthLayout({
             <LifeLogMark />
             <span className="text-sm font-bold tracking-tight text-ink">lifelog</span>
           </Link>
-          <ThemeToggle />
+          <ThemeToggle compact />
         </header>
 
         {/* Centered Compact Form Column */}
