@@ -1,3 +1,4 @@
+import { ShieldCheck } from 'lucide-react';
 import { AdminUsersClient } from '@/features/admin/components/admin-users-client';
 import { requireAdminPageSession } from '@/lib/security/admin-auth';
 import { listAdminUsers } from '@/services/admin/users';
@@ -8,16 +9,20 @@ export default async function AdminUsersPage() {
   const [admin, users] = await Promise.all([requireAdminPageSession(), listAdminUsers()]);
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1 border-b border-line pb-5">
-        <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
-          02 — User Support Directory
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Accounts &amp; Access</h1>
-        <p className="text-sm text-ink-secondary">
-          Manage verification, suspension, and admin privileges. Personal memories, notes, and media
-          files remain strictly private and invisible here.
-        </p>
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-ink-muted">Admin</span>
+          <span className="text-ink-muted" aria-hidden="true">
+            &rsaquo;
+          </span>
+          <h1 className="font-semibold tracking-tight text-ink">Users Monitoring</h1>
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] text-ink-secondary">
+          <ShieldCheck className="size-3.5 text-ink" aria-hidden="true" />
+          <span>Aggregate usage counts only · Private memories hidden</span>
+        </div>
       </header>
 
       <AdminUsersClient initialUsers={users} currentAdminId={admin.id} />
