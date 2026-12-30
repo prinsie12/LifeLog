@@ -48,12 +48,12 @@ export function WebsiteFooter() {
 
         <div className="space-y-3">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-            Get Started
+            Account
           </p>
           <ul className="space-y-2 text-sm text-ink-secondary">
             <li>
               <Link href="/signup" className="hover:text-ink transition-colors">
-                Create Account
+                Sign Up
               </Link>
             </li>
             <li>
@@ -62,8 +62,8 @@ export function WebsiteFooter() {
               </Link>
             </li>
             <li>
-              <Link href="/welcome" className="hover:text-ink transition-colors">
-                Interactive Tour
+              <Link href="/forgot-password" className="hover:text-ink transition-colors">
+                Reset Password
               </Link>
             </li>
           </ul>

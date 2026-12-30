@@ -2,9 +2,10 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowRight, Menu, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { LifelogLogo } from '@/components/brand/lifelog-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { signOutAction } from '@/features/auth/actions';
 
 export type WebsiteSessionState = 'signedOut' | 'needsOnboarding' | 'ready';
 
@@ -69,7 +70,7 @@ export function WebsiteHeader({
                 href="/signup"
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-accent px-4 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
               >
-                <span>Get Started</span>
+                <span>Sign Up</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             </>
@@ -91,6 +92,17 @@ export function WebsiteHeader({
                 <span>{appLabel}</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
+              <form action={signOutAction}>
+                <button
+                  type="submit"
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink cursor-pointer"
+                >
+                  <LogOut className="size-3.5" aria-hidden="true" />
+                  <span>Sign Out</span>
+                </button>
+              </form>
             </>
           )}
         </div>
@@ -141,7 +153,7 @@ export function WebsiteHeader({
                   onClick={() => setMobileOpen(false)}
                   className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-accent px-4 text-sm font-medium text-accent-foreground hover:bg-accent-hover"
                 >
-                  <span>Get Started</span>
+                  <span>Sign Up</span>
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
                 <Link
@@ -172,6 +184,15 @@ export function WebsiteHeader({
                     <span>Admin Ops</span>
                   </Link>
                 )}
+                <form action={signOutAction}>
+                  <button
+                    type="submit"
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-md border border-line bg-canvas px-4 text-sm font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink cursor-pointer"
+                  >
+                    <LogOut className="size-3.5" aria-hidden="true" />
+                    <span>Sign Out</span>
+                  </button>
+                </form>
               </>
             )}
           </div>

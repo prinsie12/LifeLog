@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { LifelogMark } from '@/components/brand/lifelog-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 
@@ -72,14 +73,21 @@ export default function AuthLayout({
 
       {/* Right Centered Auth Surface */}
       <div className="relative flex flex-1 flex-col min-h-dvh lg:min-h-0">
-        {/* Top bar: Mobile logo + unobtrusive Theme Toggle */}
-        <header className="flex items-center justify-between px-5 py-4 lg:justify-end lg:px-6 lg:py-2">
+        {/* Top bar: Mobile logo / Back to Website + unobtrusive Theme Toggle */}
+        <header className="flex items-center justify-between px-5 py-4 lg:px-6 lg:py-2">
           <Link
             href="/"
             className="inline-flex items-center gap-2 lg:hidden focus-visible:rounded-md"
           >
             <LifeLogMark />
             <span className="text-sm font-bold tracking-tight text-ink">lifelog</span>
+          </Link>
+          <Link
+            href="/"
+            className="hidden lg:inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink transition-colors"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            <span>Back to website</span>
           </Link>
           <ThemeToggle />
         </header>

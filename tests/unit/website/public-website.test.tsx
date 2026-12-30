@@ -13,6 +13,10 @@ vi.mock('@/lib/pulse/alert-sounds', () => ({
   stopWebPulseAlertSound: vi.fn(),
 }));
 
+vi.mock('@/features/auth/actions', () => ({
+  signOutAction: vi.fn(),
+}));
+
 import robots from '@/app/robots';
 import sitemap from '@/app/sitemap';
 import { HeroInteractivePreview } from '@/features/website/components/hero-interactive-preview';
@@ -85,12 +89,13 @@ describe('LIFELOG Public Website', () => {
 
   it('renders session-aware header CTAs for guests vs authenticated admins', () => {
     const { rerender } = render(<WebsiteHeader sessionState="signedOut" isAdmin={false} />);
-    expect(screen.getByRole('link', { name: /Get Started/i })).toHaveAttribute('href', '/signup');
+    expect(screen.getByRole('link', { name: /Sign Up/i })).toHaveAttribute('href', '/signup');
     expect(screen.getByRole('link', { name: /Sign In/i })).toHaveAttribute('href', '/login');
     expect(screen.queryByRole('link', { name: /Admin Ops/i })).not.toBeInTheDocument();
 
     rerender(<WebsiteHeader sessionState="ready" isAdmin={true} />);
     expect(screen.getByRole('link', { name: /Open LIFELOG/i })).toHaveAttribute('href', '/home');
     expect(screen.getByRole('link', { name: /Admin Ops/i })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('button', { name: /Sign Out/i })).toBeInTheDocument();
   });
 });

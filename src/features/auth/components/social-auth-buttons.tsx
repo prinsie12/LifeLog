@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { createClient } from '@/lib/supabase/client';
@@ -182,7 +183,18 @@ export function AuthPrivacyNotice() {
               </p>
             </div>
 
-            <div className="flex justify-end pt-1">
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="flex items-center gap-3 text-xs">
+                <Link href="/privacy" className="font-medium text-ink underline underline-offset-2">
+                  Full Privacy Policy
+                </Link>
+                <Link
+                  href="/terms"
+                  className="text-ink-secondary underline underline-offset-2 hover:text-ink"
+                >
+                  Terms
+                </Link>
+              </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}

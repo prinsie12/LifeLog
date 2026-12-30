@@ -179,7 +179,7 @@ export function LandingPageView({
 
   const primaryLabel =
     sessionState === 'signedOut'
-      ? 'Get Started'
+      ? 'Sign Up'
       : sessionState === 'needsOnboarding'
         ? 'Continue Setup'
         : 'Open LIFELOG';
@@ -230,20 +230,12 @@ export function LandingPageView({
               </Link>
 
               {sessionState === 'signedOut' && (
-                <>
-                  <Link
-                    href="/welcome"
-                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line-strong bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
-                  >
-                    Interactive Tour
-                  </Link>
-                  <Link
-                    href="/login"
-                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line bg-canvas px-5 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
-                  >
-                    Sign In
-                  </Link>
-                </>
+                <Link
+                  href="/login"
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-line-strong bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
+                >
+                  Sign In
+                </Link>
               )}
 
               {localPreviewAvailable && sessionState === 'signedOut' && (
@@ -648,10 +640,10 @@ export function LandingPageView({
               </Link>
               {sessionState === 'signedOut' && (
                 <Link
-                  href="/welcome"
+                  href="/login"
                   className="inline-flex h-11 items-center justify-center rounded-lg border border-line-strong bg-canvas px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
                 >
-                  Take the 4-Step Tour
+                  Sign In
                 </Link>
               )}
             </div>

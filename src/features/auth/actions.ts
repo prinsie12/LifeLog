@@ -532,5 +532,7 @@ export async function signOutAction(): Promise<void> {
   }
 
   revalidatePath('/');
-  redirect('/login');
+  revalidatePath('/home');
+  revalidatePath('/admin');
+  redirect('/');
 }
